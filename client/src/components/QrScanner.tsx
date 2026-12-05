@@ -27,7 +27,7 @@ export function QrScanner({ onDetected }: QrScannerProps) {
           const code = extractRoomCode(decodedText)
           if (code) {
             detectedRef.current = true
-            onDetected(code)
+            onDetected(decodedText)
           }
         },
         () => {

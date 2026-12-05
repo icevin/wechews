@@ -125,6 +125,29 @@ app.post('/api/auth/verify-token', (req, res) => {
   }
 })
 
+app.post('/api/auth/guest', (req, res) => {
+  try {
+    const { code, inviteToken, displayName } = req.body as {
+      code?: string
+      inviteToken?: string
+      displayName?: string
+    }
+    if (!code || !inviteToken) {
+      res.status(400).json({ error: 'A valid invite link or QR code is required for guest join.' })
+      return
+    }
+    const room = roomManager.getRoom(code.trim())
+    if (!room || room.inviteToken !== inviteToken) {
+      res.status(401).json({ error: 'Invalid or expired invite link.' })
+      return
+    }
+    const session = authService.createGuestSession(displayName || 'Guest')
+    res.json(session)
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Unable to join as guest.' })
+  }
+})
+
 app.get('/api/auth/me', requireAuth, (req: AuthedRequest, res) => {
   res.json({ user: req.user })
 })
@@ -159,12 +182,12 @@ app.post('/api/rooms', requireAuth, (req: AuthedRequest, res) => {
 
 app.post('/api/rooms/join', requireAuth, (req: AuthedRequest, res) => {
   try {
-    const { code } = req.body as { code?: string }
+    const { code, inviteToken } = req.body as { code?: string; inviteToken?: string }
     if (!code) {
       res.status(400).json({ error: 'Room code is required.' })
       return
     }
-    const session = roomManager.joinRoom(req.user!, code)
+    const session = roomManager.joinRoom(req.user!, code, inviteToken)
     for (const sid of userSockets.get(req.user!.id) ?? []) {
       io.sockets.sockets.get(sid)?.join(session.code)
     }
@@ -212,7 +235,8 @@ app.post('/api/rooms/add-bot', requireAuth, (req: AuthedRequest, res) => {
 
 app.post('/api/rooms/start', requireAuth, (req: AuthedRequest, res) => {
   try {
-    const session = roomManager.startRound(req.user!.id)
+    const { restaurants } = (req.body ?? {}) as { restaurants?: SessionState['resInfo'] }
+    const session = roomManager.startRound(req.user!.id, restaurants)
     emitRoomUpdate(session)
     scheduleBotSwipes(session.code)
     res.json({ session })
@@ -328,7 +352,8 @@ const clientDist = clientDistCandidates.find((dir) => fs.existsSync(path.join(di
 if (clientDist) {
   app.use(express.static(clientDist))
   app.get('/join/:code', (req, res) => {
-    res.redirect(`/#/join/${encodeURIComponent(req.params.code)}`)
+    const t = typeof req.query.t === 'string' ? `?t=${encodeURIComponent(req.query.t)}` : ''
+    res.redirect(`/#/join/${encodeURIComponent(req.params.code)}${t}`)
   })
   app.get('/{*splat}', (req, res, next) => {
     if (req.path.startsWith('/api') || req.path.startsWith('/socket.io')) {
@@ -382,9 +407,9 @@ io.on('connection', (socket) => {
     }
   })
 
-  socket.on('room:join', ({ code }) => {
+  socket.on('room:join', ({ code, inviteToken }) => {
     try {
-      const session = roomManager.joinRoom(user, code)
+      const session = roomManager.joinRoom(user, code, inviteToken)
       socket.join(session.code)
       emitRoomUpdate(session)
     } catch (err) {

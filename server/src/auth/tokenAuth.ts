@@ -102,6 +102,21 @@ export class TokenAuthService {
     return this.sessions.get(sessionToken) ?? null
   }
 
+  createGuestSession(rawDisplayName: string): AuthSession {
+    const displayName = rawDisplayName.trim().slice(0, 24) || 'Guest'
+    const guestId = `gst_${crypto.randomBytes(6).toString('hex')}`
+    const user: AuthUser = {
+      id: guestId,
+      email: `${guestId}@guest.wechews.app`,
+      displayName,
+      avatarKey: pickAvatarForEmail(guestId),
+      isGuest: true,
+    }
+    const sessionToken = crypto.randomBytes(24).toString('hex')
+    this.sessions.set(sessionToken, user)
+    return { token: sessionToken, user }
+  }
+
   revokeSession(sessionToken: string): void {
     this.sessions.delete(sessionToken)
   }

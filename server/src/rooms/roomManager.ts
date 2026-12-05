@@ -1,13 +1,14 @@
 import crypto from 'node:crypto'
 import {
   AVATAR_KEYS,
+  queryMockRestaurants,
   type AuthUser,
   type CuisineCategory,
+  type Restaurant,
   type SessionFilters,
   type SessionState,
   type TopThreeResult,
 } from '../../../shared/src/index.js'
-import { queryMockRestaurants } from '../data/mockRestaurants.js'
 
 const BOT_NAMES = ['Mochi Bot', 'Boba Bot', 'Taco Bot', 'Ramen Bot', 'Waffle Bot']
 
@@ -52,13 +53,18 @@ export class RoomManager {
   }
 
   createRoom(user: AuthUser): SessionState {
+    if (user.isGuest) {
+      throw new Error('Please sign in with email to host a room.')
+    }
     if (this.userRoom.has(user.id)) {
       this.leaveRoom(user.id)
     }
 
     const code = this.generateUniqueCode()
+    const inviteToken = crypto.randomBytes(9).toString('base64url')
     const session: SessionState = {
       code,
+      inviteToken,
       host: user.id,
       open: true,
       phase: 'lobby',
@@ -66,9 +72,11 @@ export class RoomManager {
       filters: {
         categories: [],
         price: [],
-        radiusMiles: 10,
+        radiusMiles: 5,
         deckSize: 10,
         locationLabel: 'San Francisco, CA',
+        latitude: 37.7749,
+        longitude: -122.4194,
       },
       members: {
         [user.id]: {
@@ -91,7 +99,7 @@ export class RoomManager {
     return session
   }
 
-  joinRoom(user: AuthUser, rawCode: string): SessionState {
+  joinRoom(user: AuthUser, rawCode: string, inviteToken?: string): SessionState {
     const code = rawCode.trim()
     const session = this.rooms.get(code)
     if (!session) {
@@ -103,6 +111,10 @@ export class RoomManager {
       session.members[user.id].connected = true
       this.userRoom.set(user.id, code)
       return session
+    }
+
+    if (user.isGuest && session.inviteToken && inviteToken !== session.inviteToken) {
+      throw new Error('Invalid or expired invite link. Ask the host to re-share the QR code.')
     }
 
     // Allow joining during lobby OR active swiping round (until host finalizes results)
@@ -122,6 +134,8 @@ export class RoomManager {
       filtersSubmitted: session.phase === 'round',
       connected: true,
       swipedCount: 0,
+      isGuest: user.isGuest,
+      viaInvite: inviteToken,
     }
     this.userRoom.set(user.id, code)
 
@@ -196,7 +210,7 @@ export class RoomManager {
     return session
   }
 
-  startRound(hostUserId: string): SessionState {
+  startRound(hostUserId: string, customRestaurants?: Restaurant[]): SessionState {
     const session = this.requireUserRoom(hostUserId)
     if (session.host !== hostUserId) {
       throw new Error('Only the host can start the round.')
@@ -205,7 +219,10 @@ export class RoomManager {
       throw new Error('Round has already started.')
     }
 
-    const restaurants = queryMockRestaurants(session.filters)
+    const restaurants =
+      customRestaurants && customRestaurants.length > 0
+        ? customRestaurants
+        : queryMockRestaurants(session.filters)
     if (restaurants.length === 0) {
       throw new Error('No restaurants matched your filters. Try broadening your selection.')
     }

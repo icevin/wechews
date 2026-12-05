@@ -343,7 +343,12 @@ export function RoundPage() {
         </div>
       )}
 
-      <ShareRoomModal code={session.code} open={shareOpen} onClose={() => setShareOpen(false)} />
+      <ShareRoomModal
+        code={session.code}
+        inviteToken={session.inviteToken}
+        open={shareOpen}
+        onClose={() => setShareOpen(false)}
+      />
     </div>
   )
 }

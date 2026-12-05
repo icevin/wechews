@@ -6,17 +6,18 @@ import { formatRoomCode, getRoomShareUrl } from '../utils/assets'
 
 interface ShareRoomModalProps {
   code: string
+  inviteToken?: string
   open: boolean
   onClose: () => void
 }
 
-export function ShareRoomModal({ code, open, onClose }: ShareRoomModalProps) {
+export function ShareRoomModal({ code, inviteToken, open, onClose }: ShareRoomModalProps) {
   const addToast = useAppStore((s) => s.addToast)
   const [copiedType, setCopiedType] = useState<'code' | 'link' | null>(null)
 
   if (!open) return null
 
-  const shareUrl = getRoomShareUrl(code)
+  const shareUrl = getRoomShareUrl(code, inviteToken)
 
   const copyText = async (value: string, type: 'code' | 'link') => {
     try {

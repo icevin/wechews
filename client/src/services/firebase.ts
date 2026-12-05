@@ -1,6 +1,6 @@
 import { initializeApp, type FirebaseApp } from 'firebase/app'
 import { getAuth, type Auth } from 'firebase/auth'
-import { getFirestore, type Firestore } from 'firebase/firestore'
+import { initializeFirestore, type Firestore } from 'firebase/firestore'
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY as string | undefined,
@@ -24,7 +24,10 @@ export function getFirebaseServices(): { app: FirebaseApp; auth: Auth; db: Fires
   if (!app) {
     app = initializeApp(firebaseConfig)
     auth = getAuth(app)
-    db = getFirestore(app)
+    // Auto-detect long polling to prevent 20-30s WebChannel stalls on mobile Safari & proxies
+    db = initializeFirestore(app, {
+      experimentalAutoDetectLongPolling: true,
+    })
   }
   return { app, auth: auth!, db: db! }
 }

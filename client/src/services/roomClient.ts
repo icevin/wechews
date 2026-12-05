@@ -15,8 +15,11 @@ import {
   fbStartRound,
   fbSubmitFilters,
   fbUpdateHostFilters,
+  refreshFirebaseRoomFromServer,
+  subscribeFirebaseRoom,
   unsubscribeFirebaseRoom,
 } from './firebaseRoomClient'
+import { fetchRestaurantsForFilters } from './restaurantSearch'
 
 async function roomPost<T = { session: SessionState }>(
   path: string,
@@ -68,9 +71,9 @@ async function runHttpRoomAction(
   })
 }
 
-export async function fetchCurrentRoom(): Promise<SessionState | null> {
+export async function fetchCurrentRoom(code?: string): Promise<SessionState | null> {
   if (isFirebaseEnabled()) {
-    return useAppStore.getState().session
+    return refreshFirebaseRoomFromServer(code)
   }
   const token = useAppStore.getState().auth?.token
   if (!token) return null
@@ -87,11 +90,19 @@ export async function fetchCurrentRoom(): Promise<SessionState | null> {
   }
 }
 
+export function ensureRoomSubscription(code: string): void {
+  if (isFirebaseEnabled()) {
+    subscribeFirebaseRoom(code)
+  }
+}
+
 export const createRoom = () =>
   isFirebaseEnabled() ? runWithToast(fbCreateRoom) : runHttpRoomAction('')
 
-export const joinRoom = (code: string) =>
-  isFirebaseEnabled() ? runWithToast(() => fbJoinRoom(code)) : runHttpRoomAction('/join', { code })
+export const joinRoom = (code: string, inviteToken?: string) =>
+  isFirebaseEnabled()
+    ? runWithToast(() => fbJoinRoom(code, inviteToken))
+    : runHttpRoomAction('/join', { code, inviteToken })
 
 export const submitFilters = (categories: CuisineCategory[]) =>
   isFirebaseEnabled()
@@ -106,8 +117,14 @@ export const updateHostFilters = (filters: Partial<SessionFilters>, majority?: n
 export const addBotFriend = () =>
   isFirebaseEnabled() ? runWithToast(fbAddBotFriend) : runHttpRoomAction('/add-bot')
 
-export const startRound = () =>
-  isFirebaseEnabled() ? runWithToast(fbStartRound) : runHttpRoomAction('/start')
+export const startRound = async (): Promise<SessionState | null> => {
+  if (isFirebaseEnabled()) {
+    return runWithToast(fbStartRound)
+  }
+  const current = useAppStore.getState().session
+  const restaurants = current ? await fetchRestaurantsForFilters(current.filters) : undefined
+  return runHttpRoomAction('/start', { restaurants })
+}
 
 export const likeRestaurant = (resId: string) =>
   isFirebaseEnabled()

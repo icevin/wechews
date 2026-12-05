@@ -1,7 +1,7 @@
 import { Check, Dices, ExternalLink, Heart } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { chooseWinner } from '../services/roomClient'
+import { chooseWinner, fetchCurrentRoom } from '../services/roomClient'
 import { useAppStore } from '../store/useAppStore'
 import { getAvatarImageUrl, getStarImageUrl } from '../utils/assets'
 
@@ -22,6 +22,14 @@ export function TopThreePage() {
       navigate(`/match/${session.code}`, { replace: true })
     }
   }, [session, navigate])
+
+  useEffect(() => {
+    if (!session?.code || !auth || session.host === auth.user.id) return
+    const timer = setInterval(() => {
+      void fetchCurrentRoom(session.code)
+    }, 2500)
+    return () => clearInterval(timer)
+  }, [session?.code, session?.host, auth])
 
   const topRestaurants = useMemo(() => {
     if (!session?.top3) return []

@@ -6,7 +6,8 @@ import {
   Crown,
   DoorOpen,
   Link2,
-  LocateFixed,
+  Loader2,
+  MapPin,
   Play,
   QrCode,
   Share2,
@@ -16,6 +17,7 @@ import {
 import { QRCodeSVG } from 'qrcode.react'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
+import { ChooseLocationModal } from '../components/ChooseLocationModal'
 import { ShareRoomModal } from '../components/ShareRoomModal'
 import {
   addBotFriend,
@@ -47,8 +49,9 @@ export function GroupPage() {
   const addToast = useAppStore((s) => s.addToast)
 
   const [shareOpen, setShareOpen] = useState(false)
+  const [locationModalOpen, setLocationModalOpen] = useState(false)
+  const [starting, setStarting] = useState(false)
   const [selectedCuisines, setSelectedCuisines] = useState<CuisineCategory[]>([])
-  const [locating, setLocating] = useState(false)
 
   useEffect(() => {
     if (!session) {
@@ -65,7 +68,7 @@ export function GroupPage() {
   const isHost = session.host === auth.user.id
   const members = Object.values(session.members)
   const me = session.members[auth.user.id]
-  const shareUrl = getRoomShareUrl(session.code)
+  const shareUrl = getRoomShareUrl(session.code, session.inviteToken)
 
   const copyText = async (val: string, label: string) => {
     try {
@@ -95,35 +98,17 @@ export function GroupPage() {
     void updateHostFilters({ price: next })
   }
 
-  const handleUseLocation = () => {
-    if (!navigator.geolocation) {
-      addToast('Geolocation not supported in this browser.', 'error')
-      return
-    }
-    setLocating(true)
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setLocating(false)
-        void updateHostFilters({
-          latitude: pos.coords.latitude,
-          longitude: pos.coords.longitude,
-          locationLabel: `Near You (${pos.coords.latitude.toFixed(2)}, ${pos.coords.longitude.toFixed(2)})`,
-        })
-        addToast('Updated room location!', 'success')
-      },
-      () => {
-        setLocating(false)
-        addToast('Location permission denied — using San Francisco demo area.', 'info')
-      },
-      { timeout: 8000 },
-    )
-  }
-
   const handleStart = async () => {
-    if (selectedCuisines.length > 0 && !me?.filtersSubmitted) {
-      await submitFilters(selectedCuisines)
+    if (starting) return
+    setStarting(true)
+    try {
+      if (selectedCuisines.length > 0 && !me?.filtersSubmitted) {
+        await submitFilters(selectedCuisines)
+      }
+      await startRound()
+    } finally {
+      setStarting(false)
     }
-    await startRound()
   }
 
   const handleLeave = async () => {
@@ -377,21 +362,22 @@ export function GroupPage() {
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between rounded-2xl bg-neutral-50 px-4 py-3">
-                  <div>
-                    <div className="text-[11px] font-semibold text-neutral-400">Area</div>
-                    <div className="text-xs font-bold text-neutral-800">
-                      {session.filters.locationLabel}
+                <div className="flex items-center justify-between gap-2 rounded-2xl bg-neutral-50 px-4 py-3">
+                  <div className="min-w-0">
+                    <div className="text-[11px] font-semibold text-neutral-400">
+                      Location &amp; Radius
+                    </div>
+                    <div className="truncate text-xs font-bold text-neutral-800">
+                      {session.filters.locationLabel} · {session.filters.radiusMiles || 5} mi
                     </div>
                   </div>
                   <button
                     type="button"
-                    disabled={locating}
-                    onClick={handleUseLocation}
-                    className="flex items-center gap-1 rounded-xl bg-white px-3 py-1.5 text-xs font-bold text-[#F15763] shadow-2xs ring-1 ring-black/5 hover:bg-[#FFF0EE]"
+                    onClick={() => setLocationModalOpen(true)}
+                    className="flex shrink-0 items-center gap-1 rounded-xl bg-white px-3 py-1.5 text-xs font-bold text-[#F15763] shadow-2xs ring-1 ring-[#F15763]/20 hover:bg-[#FFF0EE]"
                   >
-                    <LocateFixed className="h-3.5 w-3.5" />
-                    {locating ? 'Locating...' : 'Use GPS'}
+                    <MapPin className="h-3.5 w-3.5" />
+                    Pick on Map
                   </button>
                 </div>
               </div>
@@ -439,11 +425,21 @@ export function GroupPage() {
             {isHost ? (
               <button
                 type="button"
+                disabled={starting}
                 onClick={handleStart}
-                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#F15763] py-4 text-base font-bold text-white shadow-lg shadow-[#F15763]/30 transition hover:bg-[#D93E4A] active:scale-[0.99]"
+                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#F15763] py-4 text-base font-bold text-white shadow-lg shadow-[#F15763]/30 transition hover:bg-[#D93E4A] active:scale-[0.99] disabled:opacity-70"
               >
-                <Play className="h-5 w-5 fill-current" />
-                Start Swiping ({session.filters.deckSize} spots)
+                {starting ? (
+                  <>
+                    <Loader2 className="h-5 w-5 animate-spin" />
+                    Finding spots near {session.filters.locationLabel}...
+                  </>
+                ) : (
+                  <>
+                    <Play className="h-5 w-5 fill-current" />
+                    Start Swiping ({session.filters.deckSize} spots)
+                  </>
+                )}
               </button>
             ) : (
               <div className="rounded-2xl bg-white py-4 text-center text-sm font-bold text-neutral-500 shadow-xs ring-1 ring-black/5">
@@ -454,7 +450,25 @@ export function GroupPage() {
         </div>
       </main>
 
-      <ShareRoomModal code={session.code} open={shareOpen} onClose={() => setShareOpen(false)} />
+      <ShareRoomModal
+        code={session.code}
+        inviteToken={session.inviteToken}
+        open={shareOpen}
+        onClose={() => setShareOpen(false)}
+      />
+
+      <ChooseLocationModal
+        open={locationModalOpen}
+        initialLat={session.filters.latitude ?? 37.7749}
+        initialLng={session.filters.longitude ?? -122.4194}
+        initialRadiusMiles={session.filters.radiusMiles || 5}
+        initialLabel={session.filters.locationLabel || 'San Francisco, CA'}
+        onClose={() => setLocationModalOpen(false)}
+        onSave={(loc) => {
+          void updateHostFilters(loc)
+          addToast(`Location set to ${loc.locationLabel} (${loc.radiusMiles} mi)`, 'success')
+        }}
+      />
     </div>
   )
 }

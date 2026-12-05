@@ -8,7 +8,7 @@ import { signOutFirebase } from '../services/firebaseAuth'
 import { cleanupRoomSubscriptions, createRoom, joinRoom } from '../services/roomClient'
 import { disconnectSocket } from '../services/socket'
 import { useAppStore } from '../store/useAppStore'
-import { extractRoomCode, getAvatarImageUrl } from '../utils/assets'
+import { extractRoomInvite, getAvatarImageUrl } from '../utils/assets'
 
 export function HomePage() {
   const navigate = useNavigate()
@@ -44,6 +44,11 @@ export function HomePage() {
   }, [session, auth, navigate])
 
   const handleCreateRoom = async () => {
+    if (auth?.user.isGuest) {
+      addToast('Sign in with email to host a new room.', 'info')
+      await handleLogout()
+      return
+    }
     setBusy(true)
     try {
       const created = await createRoom()
@@ -57,15 +62,15 @@ export function HomePage() {
 
   const joinWithCode = useCallback(
     async (raw: string) => {
-      const code = extractRoomCode(raw)
-      if (!code) {
+      const parsed = extractRoomInvite(raw)
+      if (!parsed) {
         addToast('Please enter a valid 6-digit room code.', 'error')
         return
       }
       setJoinOpen(false)
       setBusy(true)
       try {
-        const joined = await joinRoom(code)
+        const joined = await joinRoom(parsed.code, parsed.inviteToken)
         if (joined) {
           if (joined.phase === 'round') {
             navigate(`/round/${joined.code}`, { replace: true })

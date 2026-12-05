@@ -14,7 +14,7 @@ import { QRCodeSVG } from 'qrcode.react'
 import { useEffect, useId, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { ShareRoomModal } from '../components/ShareRoomModal'
-import { advanceToTop3, leaveRoom } from '../services/roomClient'
+import { advanceToTop3, fetchCurrentRoom, leaveRoom } from '../services/roomClient'
 import { useAppStore } from '../store/useAppStore'
 import { formatRoomCode, getAvatarImageUrl, getRoomShareUrl } from '../utils/assets'
 
@@ -47,6 +47,15 @@ export function LoadingPage() {
     else if (session.phase === 'top3') navigate(`/top3/${session.code}`, { replace: true })
   }, [session, navigate])
 
+  // Safety-net server sync while waiting for everyone to finish / host to reveal results
+  useEffect(() => {
+    if (!session?.code) return
+    const timer = setInterval(() => {
+      void fetchCurrentRoom(session.code)
+    }, 2500)
+    return () => clearInterval(timer)
+  }, [session?.code])
+
   if (!session || !auth) return null
 
   const isHost = session.host === auth.user.id
@@ -57,7 +66,7 @@ export function LoadingPage() {
   const remainingCount = Math.max(0, totalMembers - finishedCount)
   const everyoneFinished = remainingCount === 0
   const overallPct = Math.min(100, Math.round((finishedCount / Math.max(1, totalMembers)) * 100))
-  const shareUrl = getRoomShareUrl(session.code)
+  const shareUrl = getRoomShareUrl(session.code, session.inviteToken)
 
   const copyText = async (val: string, label: string) => {
     try {
@@ -370,7 +379,12 @@ export function LoadingPage() {
         </div>
       )}
 
-      <ShareRoomModal code={session.code} open={shareOpen} onClose={() => setShareOpen(false)} />
+      <ShareRoomModal
+        code={session.code}
+        inviteToken={session.inviteToken}
+        open={shareOpen}
+        onClose={() => setShareOpen(false)}
+      />
     </div>
   )
 }

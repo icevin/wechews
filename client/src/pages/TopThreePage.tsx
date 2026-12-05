@@ -1,7 +1,7 @@
 import { Check, Dices, ExternalLink, Heart } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { chooseWinner } from '../services/roomClient'
+import { chooseWinner, fetchCurrentRoom } from '../services/roomClient'
 import { useAppStore } from '../store/useAppStore'
 import { getAvatarImageUrl, getStarImageUrl } from '../utils/assets'
 
@@ -22,6 +22,14 @@ export function TopThreePage() {
       navigate(`/match/${session.code}`, { replace: true })
     }
   }, [session, navigate])
+
+  useEffect(() => {
+    if (!session?.code || !auth || session.host === auth.user.id) return
+    const timer = setInterval(() => {
+      void fetchCurrentRoom(session.code)
+    }, 2500)
+    return () => clearInterval(timer)
+  }, [session?.code, session?.host, auth])
 
   const topRestaurants = useMemo(() => {
     if (!session?.top3) return []
@@ -118,13 +126,21 @@ export function TopThreePage() {
                       {restaurant.name}
                     </h2>
                     <div className="mt-1.5 flex flex-wrap items-center gap-2 md:justify-center">
-                      <img
-                        src={getStarImageUrl(restaurant.rating)}
-                        alt={`${restaurant.rating} stars`}
-                        className="h-3.5 object-contain"
-                      />
+                      {typeof restaurant.rating === 'number' && restaurant.rating > 0 && (
+                        <img
+                          src={getStarImageUrl(restaurant.rating)}
+                          alt={`${restaurant.rating} stars`}
+                          className="h-3.5 object-contain"
+                        />
+                      )}
                       <span className="text-xs font-medium text-[var(--color-ink-secondary)]">
-                        {restaurant.price} · {restaurant.categories.slice(0, 2).join(', ')}
+                        {[
+                          restaurant.price,
+                          restaurant.categories.slice(0, 2).join(', '),
+                          `${restaurant.distance} mi`,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
                       </span>
                     </div>
                   </div>

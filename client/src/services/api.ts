@@ -29,6 +29,19 @@ export async function verifyAuthToken(email: string, token: string): Promise<Aut
   return handleJson<AuthSession>(res)
 }
 
+export async function signInAsGuest(
+  code: string,
+  inviteToken: string,
+  displayName: string,
+): Promise<AuthSession> {
+  const res = await fetch('./api/auth/guest', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code, inviteToken, displayName }),
+  })
+  return handleJson<AuthSession>(res)
+}
+
 export async function fetchCurrentUser(token: string): Promise<AuthUser | null> {
   const res = await fetch('./api/auth/me', {
     headers: { Authorization: `Bearer ${token}` },

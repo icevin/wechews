@@ -117,29 +117,37 @@ function SwipeCard({ restaurant, isTop, stackOffset, exitDir, onSwipe }: SwipeCa
           {restaurant.name}
         </h2>
 
-        <div className="mt-2 flex items-center gap-2">
-          <img
-            src={getStarImageUrl(restaurant.rating)}
-            alt={`${restaurant.rating} stars`}
-            className="h-4 object-contain"
-          />
-          <span className="text-xs font-semibold text-white/90">
-            {restaurant.reviewCount.toLocaleString()} reviews
-          </span>
-        </div>
+        {typeof restaurant.rating === 'number' && restaurant.rating > 0 && (
+          <div className="mt-2 flex items-center gap-2">
+            <img
+              src={getStarImageUrl(restaurant.rating)}
+              alt={`${restaurant.rating} stars`}
+              className="h-4 object-contain"
+            />
+            {typeof restaurant.reviewCount === 'number' && restaurant.reviewCount > 0 && (
+              <span className="text-xs font-semibold text-white/90">
+                {restaurant.reviewCount.toLocaleString()} reviews
+              </span>
+            )}
+          </div>
+        )}
 
         <div className="mt-2 flex flex-wrap items-center gap-1.5 text-sm font-semibold text-white/95">
-          <span className="rounded-md bg-white/20 px-2 py-0.5 text-xs font-bold">
-            {restaurant.price}
-          </span>
-          <span aria-hidden="true">·</span>
+          {restaurant.price && (
+            <>
+              <span className="rounded-md bg-white/20 px-2 py-0.5 text-xs font-bold">
+                {restaurant.price}
+              </span>
+              <span aria-hidden="true">·</span>
+            </>
+          )}
           <span>{restaurant.categories.slice(0, 2).join(', ')}</span>
         </div>
 
         <div className="mt-2.5 flex items-center gap-1.5 text-xs font-medium text-white/90">
           <MapPin className="h-3.5 w-3.5 shrink-0 text-[#FF7B6B]" aria-hidden="true" />
           <span className="truncate">
-            {restaurant.distance} mi away — {restaurant.city}
+            {restaurant.distance} mi away — {restaurant.address || restaurant.city}
           </span>
         </div>
 
@@ -148,6 +156,12 @@ function SwipeCard({ restaurant, isTop, stackOffset, exitDir, onSwipe }: SwipeCa
             <Utensils className="h-3.5 w-3.5 shrink-0 text-[var(--color-beige)]" aria-hidden="true" />
             <span>{formatTransactions(restaurant.transactions)}</span>
           </div>
+        )}
+
+        {restaurant.openingHours && (
+          <p className="mt-1 truncate text-[11px] text-white/75">
+            Hours: {restaurant.openingHours}
+          </p>
         )}
       </div>
     </motion.div>
@@ -370,7 +384,12 @@ export function RoundPage() {
         </div>
       )}
 
-      <ShareRoomModal code={session.code} open={shareOpen} onClose={() => setShareOpen(false)} />
+      <ShareRoomModal
+        code={session.code}
+        inviteToken={session.inviteToken}
+        open={shareOpen}
+        onClose={() => setShareOpen(false)}
+      />
     </div>
   )
 }

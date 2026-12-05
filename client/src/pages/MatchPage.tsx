@@ -61,19 +61,27 @@ export function MatchPage() {
                 <h2 className="line-clamp-2 text-2xl font-black leading-tight drop-shadow-xs sm:text-3xl">
                   {winner.name}
                 </h2>
-                <div className="mt-2 flex items-center gap-2">
-                  <img
-                    src={getStarImageUrl(winner.rating)}
-                    alt={`${winner.rating} stars`}
-                    className="h-4 object-contain"
-                  />
-                  <span className="text-xs font-semibold text-white/90">
-                    {winner.reviewCount.toLocaleString()} reviews
-                  </span>
-                </div>
+                {typeof winner.rating === 'number' && winner.rating > 0 && (
+                  <div className="mt-2 flex items-center gap-2">
+                    <img
+                      src={getStarImageUrl(winner.rating)}
+                      alt={`${winner.rating} stars`}
+                      className="h-4 object-contain"
+                    />
+                    {typeof winner.reviewCount === 'number' && winner.reviewCount > 0 && (
+                      <span className="text-xs font-semibold text-white/90">
+                        {winner.reviewCount.toLocaleString()} reviews
+                      </span>
+                    )}
+                  </div>
+                )}
                 <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-sm font-semibold text-white/95">
-                  <span>{winner.price}</span>
-                  <span aria-hidden="true">·</span>
+                  {winner.price && (
+                    <>
+                      <span>{winner.price}</span>
+                      <span aria-hidden="true">·</span>
+                    </>
+                  )}
                   <span>{winner.categories.slice(0, 2).join(', ')}</span>
                 </div>
                 <div className="mt-2 flex items-start gap-1.5 text-xs leading-snug text-white/90">
@@ -92,8 +100,19 @@ export function MatchPage() {
                 rel="noreferrer"
                 className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[var(--color-brand)] px-4 text-sm font-bold text-white shadow-sm shadow-[#F15763]/25 transition hover:bg-[var(--color-brand-dark)] active:scale-[0.99]"
               >
-                Open on Yelp <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                Search on Yelp <ExternalLink className="h-4 w-4" aria-hidden="true" />
               </a>
+
+              {winner.website && (
+                <a
+                  href={winner.website}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-[var(--color-border-warm)] bg-[var(--color-canvas)] px-4 text-sm font-bold text-[var(--color-ink)] transition hover:bg-[var(--color-surface-subtle)] active:scale-[0.99]"
+                >
+                  Visit Website <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                </a>
+              )}
 
               {winner.phone && (
                 <a

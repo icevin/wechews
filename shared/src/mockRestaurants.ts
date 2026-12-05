@@ -791,6 +791,67 @@ function shuffle<T>(items: T[]): T[] {
   return copy
 }
 
+const DEFAULT_SF_LAT = 37.7749
+const DEFAULT_SF_LNG = -122.4194
+
+function haversineMiles(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180
+  const R = 3958.8
+  const dLat = toRad(lat2 - lat1)
+  const dLon = toRad(lon2 - lon1)
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2
+  return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+}
+
+function extractCityName(locationLabel: string): string {
+  const trimmed = locationLabel.trim()
+  if (!trimmed || trimmed.startsWith('Near You')) return 'Nearby'
+  return trimmed.split(',')[0].trim() || 'Nearby'
+}
+
+function localizeRestaurant(
+  r: Restaurant,
+  centerLat: number,
+  centerLng: number,
+  radiusMiles: number,
+  locationLabel: string,
+  index: number,
+): Restaurant {
+  const distFromSf = haversineMiles(centerLat, centerLng, DEFAULT_SF_LAT, DEFAULT_SF_LNG)
+  if (distFromSf < 15) {
+    const actualDist = haversineMiles(centerLat, centerLng, r.latitude, r.longitude)
+    return { ...r, distance: Math.max(0.2, actualDist).toFixed(1) }
+  }
+
+  // Deterministically distribute around the chosen pin within radiusMiles
+  const angle = ((index * 137.508) % 360) * (Math.PI / 180)
+  const maxDist = Math.max(0.8, Math.min(radiusMiles * 0.82, 12))
+  const fraction = 0.18 + ((index * 0.37) % 0.78)
+  const distMiles = Math.max(0.3, fraction * maxDist)
+
+  const latOffset = (distMiles / 69.0) * Math.cos(angle)
+  const lngOffset =
+    (distMiles / (69.0 * Math.max(0.2, Math.cos((centerLat * Math.PI) / 180)))) * Math.sin(angle)
+  const latitude = Number((centerLat + latOffset).toFixed(5))
+  const longitude = Number((centerLng + lngOffset).toFixed(5))
+  const city = extractCityName(locationLabel)
+  const streetNum = 120 + ((index * 97) % 1800)
+  const streets = ['Main St', 'Oak Ave', 'Market St', 'Broadway', 'Park Blvd', 'Central Ave', '1st St']
+  const street = streets[index % streets.length]
+
+  return {
+    ...r,
+    city,
+    address: `${streetNum} ${street}, ${locationLabel}`,
+    latitude,
+    longitude,
+    distance: distMiles.toFixed(1),
+    url: `https://www.yelp.com/search?find_desc=${encodeURIComponent(r.name)}&find_loc=${encodeURIComponent(locationLabel)}`,
+  }
+}
+
 export function queryMockRestaurants(filters: SessionFilters): Restaurant[] {
   let results = [...MOCK_RESTAURANTS]
 
@@ -801,16 +862,18 @@ export function queryMockRestaurants(filters: SessionFilters): Restaurant[] {
 
   if (filters.price.length > 0) {
     const allowedPrices = new Set(filters.price)
-    results = results.filter((r) => allowedPrices.has(r.priceLevel))
-  }
-
-  if (filters.radiusMiles > 0) {
-    const withinRadius = results.filter((r) => Number(r.distance) <= filters.radiusMiles)
-    if (withinRadius.length > 0) {
-      results = withinRadius
-    }
+    results = results.filter((r) => r.priceLevel !== undefined && allowedPrices.has(r.priceLevel))
   }
 
   const limit = Math.max(3, Math.min(20, filters.deckSize || 10))
-  return shuffle(results).slice(0, limit)
+  const picked = shuffle(results).slice(0, limit)
+
+  if (typeof filters.latitude === 'number' && typeof filters.longitude === 'number') {
+    const radius = filters.radiusMiles > 0 ? filters.radiusMiles : 10
+    return picked.map((r, i) =>
+      localizeRestaurant(r, filters.latitude!, filters.longitude!, radius, filters.locationLabel, i),
+    )
+  }
+
+  return picked
 }

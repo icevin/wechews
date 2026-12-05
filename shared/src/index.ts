@@ -39,6 +39,7 @@ export interface AuthUser {
   email: string
   displayName: string
   avatarKey: string
+  isGuest?: boolean
 }
 
 export interface AuthSession {
@@ -56,16 +57,18 @@ export interface Restaurant {
   id: string
   name: string
   distance: string
-  reviewCount: number
-  rating: number
-  price: '$' | '$$' | '$$$' | '$$$$'
-  priceLevel: 1 | 2 | 3 | 4
+  reviewCount?: number
+  rating?: number
+  price?: '$' | '$$' | '$$$' | '$$$$'
+  priceLevel?: 1 | 2 | 3 | 4
   phone: string
   city: string
   address: string
   latitude: number
   longitude: number
   url: string
+  website?: string
+  openingHours?: string
   transactions: Array<'pickup' | 'delivery' | 'restaurant_reservation'>
   categories: string[]
   cuisineGroup: CuisineCategory
@@ -91,6 +94,8 @@ export interface RoomMember {
   connected: boolean
   swipedCount: number
   isBot?: boolean
+  isGuest?: boolean
+  viaInvite?: string
   lastCardId?: string
 }
 
@@ -103,6 +108,7 @@ export type SessionPhase = 'lobby' | 'round' | 'top3' | 'match'
 
 export interface SessionState {
   code: string
+  inviteToken?: string
   host: string
   open: boolean
   phase: SessionPhase
@@ -118,14 +124,14 @@ export interface SessionState {
 
 export interface ClientToServerEvents {
   'room:create': () => void
-  'room:join': (payload: { code: string }) => void
+  'room:join': (payload: { code: string; inviteToken?: string }) => void
   'room:reconnect': () => void
   'room:submit-filters': (payload: { categories: CuisineCategory[] }) => void
   'room:update-host-filters': (payload: {
     filters: Partial<SessionFilters>
     majority?: number
   }) => void
-  'room:start': () => void
+  'room:start': (payload?: { restaurants?: Restaurant[] }) => void
   'room:like': (payload: { resId: string }) => void
   'room:dislike': (payload: { resId: string }) => void
   'room:finished': () => void

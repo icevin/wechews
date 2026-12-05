@@ -90,4 +90,45 @@ describe('RoomManager', () => {
     expect(res.choices).toEqual(['b', 'd', 'c'])
     expect(res.likes).toEqual([4, 3, 2])
   })
+
+  it('requires valid inviteToken for guest join and blocks guests from creating rooms', () => {
+    const mgr = new RoomManager()
+    const room = mgr.createRoom(host)
+    expect(room.inviteToken).toBeTruthy()
+
+    const qrGuest: AuthUser = {
+      id: 'g1',
+      email: 'g1@guest.wechews.app',
+      displayName: 'QR Guest',
+      avatarKey: 'Bento',
+      isGuest: true,
+    }
+
+    expect(() => mgr.createRoom(qrGuest)).toThrow()
+    expect(() => mgr.joinRoom(qrGuest, room.code, 'wrong_token')).toThrow()
+
+    const joined = mgr.joinRoom(qrGuest, room.code, room.inviteToken)
+    expect(joined.members[qrGuest.id].displayName).toBe('QR Guest')
+    expect(joined.members[qrGuest.id].viaInvite).toBe(room.inviteToken)
+  })
+
+  it('localizes mock restaurants around a non-SF location when filters change', () => {
+    const mgr = new RoomManager()
+    mgr.createRoom(host)
+    mgr.updateHostFilters(host.id, {
+      latitude: 30.2672,
+      longitude: -97.7431,
+      radiusMiles: 8,
+      locationLabel: 'Austin, Texas',
+      deckSize: 5,
+    })
+
+    const started = mgr.startRound(host.id)
+    expect(started.resInfo).toHaveLength(5)
+    for (const r of started.resInfo) {
+      expect(r.city).toBe('Austin')
+      expect(Math.abs(r.latitude - 30.2672)).toBeLessThan(0.5)
+      expect(Math.abs(r.longitude - -97.7431)).toBeLessThan(0.5)
+    }
+  })
 })

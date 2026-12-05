@@ -6,7 +6,8 @@ import {
   Crown,
   DoorOpen,
   Link2,
-  LocateFixed,
+  Loader2,
+  MapPin,
   Play,
   QrCode,
   Share2,
@@ -16,7 +17,10 @@ import {
 import { QRCodeSVG } from 'qrcode.react'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
+import { ChooseLocationModal } from '../components/ChooseLocationModal'
 import { ShareRoomModal } from '../components/ShareRoomModal'
+import { isFirebaseEnabled } from '../services/firebase'
+import { isMockRestaurantsEnabled } from '../services/restaurantSearch'
 import {
   addBotFriend,
   kickMember,
@@ -47,8 +51,9 @@ export function GroupPage() {
   const addToast = useAppStore((s) => s.addToast)
 
   const [shareOpen, setShareOpen] = useState(false)
+  const [locationModalOpen, setLocationModalOpen] = useState(false)
+  const [starting, setStarting] = useState(false)
   const [selectedCuisines, setSelectedCuisines] = useState<CuisineCategory[]>([])
-  const [locating, setLocating] = useState(false)
 
   useEffect(() => {
     if (!session) {
@@ -65,7 +70,7 @@ export function GroupPage() {
   const isHost = session.host === auth.user.id
   const members = Object.values(session.members)
   const me = session.members[auth.user.id]
-  const shareUrl = getRoomShareUrl(session.code)
+  const shareUrl = getRoomShareUrl(session.code, session.inviteToken)
 
   const copyText = async (val: string, label: string) => {
     try {
@@ -95,35 +100,17 @@ export function GroupPage() {
     void updateHostFilters({ price: next })
   }
 
-  const handleUseLocation = () => {
-    if (!navigator.geolocation) {
-      addToast('Geolocation not supported in this browser.', 'error')
-      return
-    }
-    setLocating(true)
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setLocating(false)
-        void updateHostFilters({
-          latitude: pos.coords.latitude,
-          longitude: pos.coords.longitude,
-          locationLabel: `Near You (${pos.coords.latitude.toFixed(2)}, ${pos.coords.longitude.toFixed(2)})`,
-        })
-        addToast('Updated room location!', 'success')
-      },
-      () => {
-        setLocating(false)
-        addToast('Location permission denied — using San Francisco demo area.', 'info')
-      },
-      { timeout: 8000 },
-    )
-  }
-
   const handleStart = async () => {
-    if (selectedCuisines.length > 0 && !me?.filtersSubmitted) {
-      await submitFilters(selectedCuisines)
+    if (starting) return
+    setStarting(true)
+    try {
+      if (selectedCuisines.length > 0 && !me?.filtersSubmitted) {
+        await submitFilters(selectedCuisines)
+      }
+      await startRound()
+    } finally {
+      setStarting(false)
     }
-    await startRound()
   }
 
   const handleLeave = async () => {
@@ -137,11 +124,21 @@ export function GroupPage() {
   const startActionBlock = isHost ? (
     <button
       type="button"
+      disabled={starting}
       onClick={handleStart}
-      className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-[var(--color-brand)] px-5 py-3.5 text-base font-bold text-white shadow-md shadow-[#F15763]/25 transition hover:bg-[var(--color-brand-dark)] active:scale-[0.99]"
+      className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-[var(--color-brand)] px-5 py-3.5 text-base font-bold text-white shadow-md shadow-[#F15763]/25 transition hover:bg-[var(--color-brand-dark)] active:scale-[0.99] disabled:opacity-70"
     >
-      <Play className="h-5 w-5 fill-current" aria-hidden="true" />
-      <span>Start Swiping ({session.filters.deckSize} spots)</span>
+      {starting ? (
+        <>
+          <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+          <span className="truncate">Finding spots near {session.filters.locationLabel}...</span>
+        </>
+      ) : (
+        <>
+          <Play className="h-5 w-5 fill-current" aria-hidden="true" />
+          <span>Start Swiping ({session.filters.deckSize} spots)</span>
+        </>
+      )}
     </button>
   ) : (
     <div className="rounded-2xl border border-[var(--color-border-warm)] bg-white px-4 py-3.5 text-center text-sm font-bold text-[var(--color-ink-secondary)]">
@@ -257,7 +254,7 @@ export function GroupPage() {
               <h2 className="text-base font-bold text-[var(--color-ink)]">
                 Members ({members.length})
               </h2>
-              {isHost && (
+              {isHost && (isMockRestaurantsEnabled() || !isFirebaseEnabled()) && (
                 <button
                   type="button"
                   onClick={() => void addBotFriend()}
@@ -416,48 +413,51 @@ export function GroupPage() {
                 <h2 className="text-base font-bold text-[var(--color-ink)]">Room Settings</h2>
               </div>
 
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <div className="mb-2 text-xs font-semibold text-[var(--color-ink-secondary)]">
-                    Price Range
+              <div className={`grid gap-4 ${isMockRestaurantsEnabled() ? 'sm:grid-cols-2' : ''}`}>
+                {isMockRestaurantsEnabled() && (
+                  <div>
+                    <div className="mb-2 text-xs font-semibold text-[var(--color-ink-secondary)]">
+                      Price Range
+                    </div>
+                    <div className="grid grid-cols-4 gap-2">
+                      {PRICE_OPTIONS.map(({ level, label }) => {
+                        const active = session.filters.price.includes(level)
+                        return (
+                          <button
+                            key={level}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() => togglePrice(level)}
+                            className={`min-h-[44px] rounded-xl border text-sm font-bold transition active:scale-95 ${
+                              active
+                                ? 'border-[var(--color-brand)] bg-[var(--color-brand)] text-white'
+                                : 'border-[var(--color-border-warm)] bg-[var(--color-canvas)] text-[var(--color-ink)] hover:bg-[var(--color-surface-subtle)]'
+                            }`}
+                          >
+                            {label}
+                          </button>
+                        )
+                      })}
+                    </div>
                   </div>
-                  <div className="grid grid-cols-4 gap-2">
-                    {PRICE_OPTIONS.map(({ level, label }) => {
-                      const active = session.filters.price.includes(level)
-                      return (
-                        <button
-                          key={level}
-                          type="button"
-                          aria-pressed={active}
-                          onClick={() => togglePrice(level)}
-                          className={`min-h-[44px] rounded-xl border text-sm font-bold transition active:scale-95 ${
-                            active
-                              ? 'border-[var(--color-brand)] bg-[var(--color-brand)] text-white'
-                              : 'border-[var(--color-border-warm)] bg-[var(--color-canvas)] text-[var(--color-ink)] hover:bg-[var(--color-surface-subtle)]'
-                          }`}
-                        >
-                          {label}
-                        </button>
-                      )
-                    })}
-                  </div>
-                </div>
+                )}
 
                 <div className="flex items-center justify-between gap-3 rounded-xl bg-[var(--color-canvas)] px-3.5 py-3">
                   <div className="min-w-0 flex-1">
-                    <div className="text-xs font-semibold text-[var(--color-ink-muted)]">Area</div>
+                    <div className="text-xs font-semibold text-[var(--color-ink-muted)]">
+                      Location &amp; Radius
+                    </div>
                     <div className="truncate text-sm font-bold text-[var(--color-ink)]">
-                      {session.filters.locationLabel}
+                      {session.filters.locationLabel} · {session.filters.radiusMiles || 5} mi
                     </div>
                   </div>
                   <button
                     type="button"
-                    disabled={locating}
-                    onClick={handleUseLocation}
-                    className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-[var(--color-border-warm)] bg-white px-3 text-xs font-bold text-[var(--color-brand-ink)] transition hover:bg-[var(--color-brand-soft)] disabled:opacity-60"
+                    onClick={() => setLocationModalOpen(true)}
+                    className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-[var(--color-border-warm)] bg-white px-3 text-xs font-bold text-[var(--color-brand-ink)] transition hover:bg-[var(--color-brand-soft)]"
                   >
-                    <LocateFixed className="h-3.5 w-3.5" aria-hidden="true" />
-                    {locating ? 'Locating...' : 'Use GPS'}
+                    <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+                    Pick on Map
                   </button>
                 </div>
               </div>
@@ -519,7 +519,25 @@ export function GroupPage() {
         {startActionBlock}
       </div>
 
-      <ShareRoomModal code={session.code} open={shareOpen} onClose={() => setShareOpen(false)} />
+      <ShareRoomModal
+        code={session.code}
+        inviteToken={session.inviteToken}
+        open={shareOpen}
+        onClose={() => setShareOpen(false)}
+      />
+
+      <ChooseLocationModal
+        open={locationModalOpen}
+        initialLat={session.filters.latitude ?? 37.7749}
+        initialLng={session.filters.longitude ?? -122.4194}
+        initialRadiusMiles={session.filters.radiusMiles || 5}
+        initialLabel={session.filters.locationLabel || 'San Francisco, CA'}
+        onClose={() => setLocationModalOpen(false)}
+        onSave={(loc) => {
+          void updateHostFilters(loc)
+          addToast(`Location set to ${loc.locationLabel} (${loc.radiusMiles} mi)`, 'success')
+        }}
+      />
     </div>
   )
 }

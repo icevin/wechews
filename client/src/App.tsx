@@ -12,7 +12,7 @@ import { TopThreePage } from './pages/TopThreePage'
 import { fetchCurrentUser } from './services/api'
 import { isFirebaseEnabled } from './services/firebase'
 import { completeFirebaseEmailLinkIfPresent, subscribeFirebaseAuth } from './services/firebaseAuth'
-import { fetchCurrentRoom } from './services/roomClient'
+import { ensureRoomSubscription, fetchCurrentRoom } from './services/roomClient'
 import { connectSocket, disconnectSocket } from './services/socket'
 import { useAppStore } from './store/useAppStore'
 
@@ -69,6 +69,25 @@ export function App() {
     })
     return unsub
   }, [useFirebase, setAuth, clearAll, addToast])
+
+  // Keep Firebase room subscription attached & refresh immediately when tab/phone wakes up
+  useEffect(() => {
+    if (!auth?.token || !session?.code) return
+    ensureRoomSubscription(session.code)
+
+    const onWake = () => {
+      if (document.visibilityState === 'visible') {
+        ensureRoomSubscription(session.code)
+        void fetchCurrentRoom(session.code)
+      }
+    }
+    document.addEventListener('visibilitychange', onWake)
+    window.addEventListener('focus', onWake)
+    return () => {
+      document.removeEventListener('visibilitychange', onWake)
+      window.removeEventListener('focus', onWake)
+    }
+  }, [auth?.token, session?.code])
 
   // Local Express mode: re-validate persisted session token & connect Socket.IO
   useEffect(() => {

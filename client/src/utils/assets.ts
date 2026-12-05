@@ -36,14 +36,18 @@ export function getStarImageUrl(rating: number): string {
 
 export function extractRoomCode(input: string): string | null {
   const trimmed = input.trim()
-  // Match raw 6-digit code
   if (/^\d{6}$/.test(trimmed)) return trimmed
-  // Match /join/123456 or /group/123456 in a URL
   const urlMatch = trimmed.match(/\/(?:join|group)\/(\d{6})/)
   if (urlMatch) return urlMatch[1]
-  // Fallback: any 6 consecutive digits
   const anySix = trimmed.match(/\b(\d{6})\b/)
   return anySix ? anySix[1] : null
+}
+
+export function extractRoomInvite(input: string): { code: string; inviteToken?: string } | null {
+  const code = extractRoomCode(input)
+  if (!code) return null
+  const tokenMatch = input.match(/[?&]t=([A-Za-z0-9_-]+)/)
+  return { code, inviteToken: tokenMatch ? tokenMatch[1] : undefined }
 }
 
 export function formatRoomCode(code: string): string {
@@ -53,12 +57,13 @@ export function formatRoomCode(code: string): string {
   return code
 }
 
-export function getRoomShareUrl(code: string): string {
+export function getRoomShareUrl(code: string, inviteToken?: string): string {
+  const suffix = inviteToken ? `?t=${encodeURIComponent(inviteToken)}` : ''
   try {
     const base = new URL('./', document.baseURI || window.location.href)
     const basePath = base.pathname.endsWith('/') ? base.pathname : `${base.pathname}/`
-    return `${base.origin}${basePath}#/join/${code}`
+    return `${base.origin}${basePath}#/join/${code}${suffix}`
   } catch {
-    return `http://localhost:5000/#/join/${code}`
+    return `http://localhost:5000/#/join/${code}${suffix}`
   }
 }

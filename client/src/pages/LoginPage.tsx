@@ -72,7 +72,7 @@ export function LoginPage() {
     <div className="flex min-h-[100dvh] flex-1 flex-col lg:grid lg:grid-cols-2">
       {/* Left Brand Showcase (Desktop split panel / Mobile top hero) */}
       <div
-        className="relative flex flex-col items-center justify-center bg-cover bg-center px-6 pb-8 pt-10 text-center safe-top lg:min-h-[100dvh] lg:px-12 lg:py-12"
+        className="relative flex flex-col items-center justify-center bg-cover bg-center px-6 pb-8 pt-[calc(2.25rem+env(safe-area-inset-top))] text-center lg:min-h-[100dvh] lg:px-12 lg:py-12"
         style={{ backgroundImage: `url('./assets/backgrounds/Login.png')` }}
       >
         <div className="absolute inset-0 bg-gradient-to-b from-black/35 via-black/25 to-black/70" />

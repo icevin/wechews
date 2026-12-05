@@ -107,7 +107,7 @@ export function HomePage() {
       <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-black/35 to-black/75" />
 
       {/* Top Navigation Bar */}
-      <header className="relative z-10 mx-auto flex w-full max-w-5xl items-center justify-between gap-3 px-4 pb-3 pt-4 safe-top sm:px-8 sm:py-5">
+      <header className="relative z-10 mx-auto flex w-full max-w-5xl items-center justify-between gap-3 px-4 pb-3 pt-[calc(1rem+env(safe-area-inset-top))] sm:px-8 sm:pb-5 sm:pt-[calc(1.25rem+env(safe-area-inset-top))]">
         <div className="flex shrink-0 items-center gap-2.5">
           <img src="./assets/Icon_White.png" alt="WeChews" className="h-9 w-9 object-contain" />
           <span className="text-xl font-black tracking-tight text-white">WeChews</span>

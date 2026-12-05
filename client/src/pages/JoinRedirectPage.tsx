@@ -184,9 +184,15 @@ export function JoinRedirectPage() {
   }
 
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-3 bg-[#FFF7F5] p-6 text-center">
-      <Loader2 className="h-8 w-8 animate-spin text-[#F15763]" />
-      <p className="text-sm font-semibold text-neutral-700">Joining room {code}...</p>
+    <div
+      role="status"
+      aria-live="polite"
+      className="flex flex-1 flex-col items-center justify-center gap-3 bg-[var(--color-canvas)] p-6 text-center"
+    >
+      <Loader2 className="h-8 w-8 animate-spin text-[var(--color-brand)]" aria-hidden="true" />
+      <p className="text-sm font-semibold text-[var(--color-ink-secondary)]">
+        Joining room {code}...
+      </p>
     </div>
   )
 }

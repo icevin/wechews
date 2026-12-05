@@ -1,5 +1,5 @@
-import { Hash, LogOut, Plus, QrCode, Users, X } from 'lucide-react'
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { ChevronRight, Hash, LogOut, Plus, QrCode, Users, X } from 'lucide-react'
+import { useCallback, useEffect, useId, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
 import { QrScanner } from '../components/QrScanner'
 import { logoutSession } from '../services/api'
@@ -21,6 +21,17 @@ export function HomePage() {
   const [joinTab, setJoinTab] = useState<'code' | 'qr'>('code')
   const [codeInput, setCodeInput] = useState('')
   const [busy, setBusy] = useState(false)
+  const dialogTitleId = useId()
+  const codeInputId = useId()
+
+  useEffect(() => {
+    if (!joinOpen) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setJoinOpen(false)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [joinOpen])
 
   useEffect(() => {
     if (!session) return
@@ -93,40 +104,42 @@ export function HomePage() {
 
   return (
     <div
-      className="relative flex min-h-[100dvh] flex-1 flex-col bg-cover bg-center safe-top safe-bottom"
+      className="relative flex min-h-[100dvh] flex-1 flex-col bg-cover bg-center"
       style={{
         backgroundImage: `url('./assets/backgrounds/${joinOpen ? 'Home_Blur' : 'Home'}.png')`,
       }}
     >
-      <div className="absolute inset-0 bg-gradient-to-b from-black/45 via-black/30 to-black/70" />
+      <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-black/35 to-black/75" />
 
       {/* Top Navigation Bar */}
-      <header className="relative z-10 mx-auto flex w-full max-w-5xl items-center justify-between px-5 py-5 sm:px-8">
-        <div className="flex items-center gap-2.5">
+      <header className="relative z-10 mx-auto flex w-full max-w-5xl items-center justify-between gap-3 px-4 pb-3 pt-[calc(1rem+env(safe-area-inset-top))] sm:px-8 sm:pb-5 sm:pt-[calc(1.25rem+env(safe-area-inset-top))]">
+        <div className="flex shrink-0 items-center gap-2.5">
           <img src="./assets/Icon_White.png" alt="WeChews" className="h-9 w-9 object-contain" />
           <span className="text-xl font-black tracking-tight text-white">WeChews</span>
         </div>
 
         {auth && (
-          <div className="flex items-center gap-2.5 rounded-full bg-white/95 py-1.5 pl-2 pr-3 shadow-md">
+          <div className="flex min-w-0 items-center gap-2 rounded-full bg-white/95 py-1 pl-1.5 pr-1.5 shadow-md">
             <img
               src={getAvatarImageUrl(auth.user.avatarKey)}
               alt={auth.user.displayName}
-              className="h-7 w-7 rounded-full bg-[#FFF7F5] object-contain p-0.5"
+              className="h-8 w-8 shrink-0 rounded-full bg-[var(--color-canvas)] object-contain p-0.5"
             />
-            <div className="hidden text-left sm:block">
-              <div className="text-xs font-bold leading-tight text-neutral-900">
+            <div className="hidden min-w-0 text-left sm:block">
+              <div className="truncate text-xs font-bold leading-tight text-[var(--color-ink)]">
                 {auth.user.displayName}
               </div>
-              <div className="text-[10px] leading-tight text-neutral-500">{auth.user.email}</div>
+              <div className="truncate text-[11px] leading-tight text-[var(--color-ink-secondary)]">
+                {auth.user.email}
+              </div>
             </div>
-            <span className="max-w-[100px] truncate text-xs font-bold text-neutral-800 sm:hidden">
+            <span className="max-w-[112px] truncate text-xs font-bold text-[var(--color-ink)] sm:hidden">
               {auth.user.displayName}
             </span>
             <button
               type="button"
               onClick={handleLogout}
-              className="ml-0.5 rounded-full p-1 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-800"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--color-ink-secondary)] transition hover:bg-[var(--color-surface-subtle)] hover:text-[var(--color-ink)]"
               title="Sign out"
               aria-label="Sign out"
             >
@@ -137,29 +150,32 @@ export function HomePage() {
       </header>
 
       {/* Main Content */}
-      <main className="relative z-10 mx-auto my-auto flex w-full max-w-5xl flex-col items-center px-5 py-8 text-center sm:px-8">
-        <h1 className="text-4xl font-black leading-tight text-white drop-shadow-md sm:text-5xl lg:text-6xl">
+      <main className="relative z-10 mx-auto my-auto flex w-full max-w-5xl flex-col items-center px-4 py-6 text-center sm:px-8 sm:py-8">
+        <h1 className="text-balance text-3xl font-black leading-tight tracking-[-0.02em] text-white drop-shadow-md sm:text-5xl lg:text-6xl">
           Let&apos;s Get Chews-ing
         </h1>
-        <p className="mt-3 max-w-lg text-sm font-medium text-white/90 sm:text-base">
+        <p className="mt-3 max-w-md text-sm font-medium leading-relaxed text-white/90 sm:max-w-lg sm:text-base">
           Start a room and share the link, QR code, or 6-digit PIN so everyone can swipe together.
         </p>
 
-        {/* Responsive Action Grid: 1 col on mobile, 3 cards on desktop */}
-        <div className="mt-10 grid w-full max-w-3xl gap-4 sm:grid-cols-3">
+        {/* Mobile: sleek thumb-friendly horizontal rows; Desktop: 3-column action cards */}
+        <div className="mt-7 grid w-full max-w-md gap-3 sm:mt-10 sm:max-w-3xl sm:grid-cols-3 sm:gap-4">
           <button
             type="button"
             disabled={busy}
             onClick={handleCreateRoom}
-            className="group flex flex-col items-center justify-center gap-2.5 rounded-3xl bg-[#F15763] p-6 text-white shadow-xl shadow-[#F15763]/35 transition hover:-translate-y-0.5 hover:bg-[#D93E4A] active:scale-[0.98] disabled:opacity-60"
+            className="group flex items-center gap-4 rounded-2xl bg-[var(--color-brand)] px-4 py-4 text-left text-white shadow-lg shadow-[#F15763]/30 transition hover:bg-[var(--color-brand-dark)] active:scale-[0.98] disabled:opacity-60 sm:flex-col sm:justify-center sm:gap-2.5 sm:p-6 sm:text-center sm:hover:-translate-y-0.5"
           >
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/20">
-              <Plus className="h-6 w-6" />
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white/20">
+              <Plus className="h-6 w-6" aria-hidden="true" />
             </div>
-            <div className="text-base font-bold">
-              {busy ? 'Creating...' : 'Create Room'}
+            <div className="min-w-0 flex-1 sm:flex-none">
+              <div className="text-base font-bold leading-snug">
+                {busy ? 'Creating...' : 'Create Room'}
+              </div>
+              <p className="mt-0.5 text-xs text-white/85">Host a new dining session</p>
             </div>
-            <p className="text-xs text-white/85">Host a new dining session</p>
+            <ChevronRight className="h-5 w-5 shrink-0 text-white/75 sm:hidden" aria-hidden="true" />
           </button>
 
           <button
@@ -170,13 +186,21 @@ export function HomePage() {
               setCodeInput('')
               setJoinOpen(true)
             }}
-            className="group flex flex-col items-center justify-center gap-2.5 rounded-3xl border border-white/30 bg-white/95 p-6 text-neutral-900 shadow-xl backdrop-blur-md transition hover:-translate-y-0.5 hover:bg-white active:scale-[0.98]"
+            className="group flex items-center gap-4 rounded-2xl bg-white/95 px-4 py-4 text-left text-[var(--color-ink)] shadow-lg transition hover:bg-white active:scale-[0.98] disabled:opacity-60 sm:flex-col sm:justify-center sm:gap-2.5 sm:p-6 sm:text-center sm:hover:-translate-y-0.5"
           >
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FFF0EE] text-[#F15763]">
-              <Users className="h-6 w-6" />
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[var(--color-brand-soft)] text-[var(--color-brand)]">
+              <Users className="h-6 w-6" aria-hidden="true" />
             </div>
-            <div className="text-base font-bold">Join with Code</div>
-            <p className="text-xs text-neutral-500">Enter a 6-digit room PIN</p>
+            <div className="min-w-0 flex-1 sm:flex-none">
+              <div className="text-base font-bold leading-snug">Join with Code</div>
+              <p className="mt-0.5 text-xs text-[var(--color-ink-secondary)]">
+                Enter a 6-digit room PIN
+              </p>
+            </div>
+            <ChevronRight
+              className="h-5 w-5 shrink-0 text-[var(--color-ink-muted)] sm:hidden"
+              aria-hidden="true"
+            />
           </button>
 
           <button
@@ -186,18 +210,26 @@ export function HomePage() {
               setJoinTab('qr')
               setJoinOpen(true)
             }}
-            className="group flex flex-col items-center justify-center gap-2.5 rounded-3xl border border-white/30 bg-white/95 p-6 text-neutral-900 shadow-xl backdrop-blur-md transition hover:-translate-y-0.5 hover:bg-white active:scale-[0.98]"
+            className="group flex items-center gap-4 rounded-2xl bg-white/95 px-4 py-4 text-left text-[var(--color-ink)] shadow-lg transition hover:bg-white active:scale-[0.98] disabled:opacity-60 sm:flex-col sm:justify-center sm:gap-2.5 sm:p-6 sm:text-center sm:hover:-translate-y-0.5"
           >
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FFF0EE] text-[#F15763]">
-              <QrCode className="h-6 w-6" />
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[var(--color-brand-soft)] text-[var(--color-brand)]">
+              <QrCode className="h-6 w-6" aria-hidden="true" />
             </div>
-            <div className="text-base font-bold">Scan QR Code</div>
-            <p className="text-xs text-neutral-500">Point your camera to join</p>
+            <div className="min-w-0 flex-1 sm:flex-none">
+              <div className="text-base font-bold leading-snug">Scan QR Code</div>
+              <p className="mt-0.5 text-xs text-[var(--color-ink-secondary)]">
+                Point your camera to join
+              </p>
+            </div>
+            <ChevronRight
+              className="h-5 w-5 shrink-0 text-[var(--color-ink-muted)] sm:hidden"
+              aria-hidden="true"
+            />
           </button>
         </div>
       </main>
 
-      <footer className="relative z-10 py-4 text-center text-xs text-white/75">
+      <footer className="relative z-10 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 text-center text-xs text-white/80">
         Signed in as <span className="font-semibold text-white">{auth?.user.email}</span>
       </footer>
 
@@ -208,67 +240,85 @@ export function HomePage() {
           onClick={() => setJoinOpen(false)}
         >
           <div
-            className="w-full rounded-t-3xl bg-white p-6 shadow-2xl sm:max-w-md sm:rounded-3xl"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={dialogTitleId}
+            className="w-full rounded-t-3xl bg-white px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-5 shadow-2xl sm:max-w-md sm:rounded-2xl sm:p-6"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-lg font-bold text-neutral-900">Join a Room</h2>
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <h2 id={dialogTitleId} className="text-lg font-bold text-[var(--color-ink)]">
+                Join a Room
+              </h2>
               <button
                 type="button"
                 onClick={() => setJoinOpen(false)}
-                className="rounded-full p-1.5 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700"
-                aria-label="Close"
+                className="flex h-10 w-10 items-center justify-center rounded-full text-[var(--color-ink-secondary)] transition hover:bg-[var(--color-surface-subtle)] hover:text-[var(--color-ink)]"
+                aria-label="Close join dialog"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
-            <div className="mb-4 grid grid-cols-2 gap-1.5 rounded-2xl bg-neutral-100 p-1">
+            <div
+              role="tablist"
+              aria-label="Join method"
+              className="mb-4 grid grid-cols-2 gap-1.5 rounded-xl bg-[var(--color-surface-subtle)] p-1"
+            >
               <button
                 type="button"
+                role="tab"
+                aria-selected={joinTab === 'code'}
                 onClick={() => setJoinTab('code')}
-                className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold transition ${
+                className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg text-xs font-bold transition ${
                   joinTab === 'code'
-                    ? 'bg-white text-[#F15763] shadow-xs'
-                    : 'text-neutral-500 hover:text-neutral-800'
+                    ? 'bg-white text-[var(--color-brand-ink)] shadow-2xs'
+                    : 'text-[var(--color-ink-secondary)] hover:text-[var(--color-ink)]'
                 }`}
               >
-                <Hash className="h-3.5 w-3.5" /> Type Code
+                <Hash className="h-3.5 w-3.5" aria-hidden="true" /> Type Code
               </button>
               <button
                 type="button"
+                role="tab"
+                aria-selected={joinTab === 'qr'}
                 onClick={() => setJoinTab('qr')}
-                className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold transition ${
+                className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg text-xs font-bold transition ${
                   joinTab === 'qr'
-                    ? 'bg-white text-[#F15763] shadow-xs'
-                    : 'text-neutral-500 hover:text-neutral-800'
+                    ? 'bg-white text-[var(--color-brand-ink)] shadow-2xs'
+                    : 'text-[var(--color-ink-secondary)] hover:text-[var(--color-ink)]'
                 }`}
               >
-                <QrCode className="h-3.5 w-3.5" /> Scan QR
+                <QrCode className="h-3.5 w-3.5" aria-hidden="true" /> Scan QR
               </button>
             </div>
 
             {joinTab === 'code' ? (
               <form onSubmit={handleJoinSubmit} className="space-y-4">
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-neutral-600">
+                  <label
+                    htmlFor={codeInputId}
+                    className="mb-1.5 block text-xs font-semibold text-[var(--color-ink-secondary)]"
+                  >
                     6-Digit Room Code
                   </label>
                   <input
+                    id={codeInputId}
                     type="text"
                     inputMode="numeric"
+                    autoComplete="one-time-code"
                     maxLength={6}
                     autoFocus
                     value={codeInput}
                     onChange={(e) => setCodeInput(e.target.value.replace(/\D/g, '').slice(0, 6))}
                     placeholder="482910"
-                    className="w-full rounded-2xl border border-neutral-200 bg-neutral-50 py-3.5 text-center text-2xl font-black tracking-[0.35em] text-neutral-900 outline-none focus:border-[#F15763] focus:bg-white"
+                    className="w-full rounded-xl border border-[var(--color-border-warm)] bg-[var(--color-canvas)] py-3.5 text-center text-2xl font-black tracking-[0.25em] text-[var(--color-ink)] outline-none transition focus:border-[var(--color-brand)] focus:bg-white focus:ring-2 focus:ring-[#F15763]/20"
                   />
                 </div>
                 <button
                   type="submit"
                   disabled={codeInput.length !== 6}
-                  className="w-full rounded-2xl bg-[#F15763] py-3.5 text-sm font-bold text-white shadow-md hover:bg-[#D93E4A] disabled:opacity-50"
+                  className="flex min-h-[48px] w-full items-center justify-center rounded-xl bg-[var(--color-brand)] text-sm font-bold text-white shadow-sm transition hover:bg-[var(--color-brand-dark)] active:scale-[0.99] disabled:opacity-50"
                 >
                   Join Room
                 </button>

@@ -59,18 +59,21 @@ export function QrScanner({ onDetected }: QrScannerProps) {
 
   if (error) {
     return (
-      <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-neutral-200 bg-neutral-50 p-6 text-center">
-        <CameraOff className="mb-2 h-8 w-8 text-neutral-400" />
-        <p className="text-sm font-semibold text-neutral-700">Camera not available</p>
-        <p className="mt-1 text-xs text-neutral-500">{error}</p>
+      <div
+        role="alert"
+        className="flex flex-col items-center justify-center rounded-xl border border-dashed border-[var(--color-border-warm)] bg-[var(--color-canvas)] p-6 text-center"
+      >
+        <CameraOff className="mb-2 h-8 w-8 text-[var(--color-ink-muted)]" aria-hidden="true" />
+        <p className="text-sm font-bold text-[var(--color-ink)]">Camera not available</p>
+        <p className="mt-1 text-xs leading-relaxed text-[var(--color-ink-secondary)]">{error}</p>
       </div>
     )
   }
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-neutral-200 bg-black">
-      <div id={regionId} className="w-full min-h-[240px]" />
-      <p className="bg-neutral-900 px-3 py-2 text-center text-xs text-neutral-300">
+    <div className="overflow-hidden rounded-xl border border-[var(--color-border-warm)] bg-[#1A1615]">
+      <div id={regionId} className="min-h-[240px] w-full" />
+      <p className="bg-[#1A1615] px-3 py-2.5 text-center text-xs font-medium text-white/85">
         Point your camera at a friend&apos;s WeChews QR code
       </p>
     </div>

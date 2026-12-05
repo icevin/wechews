@@ -1,6 +1,6 @@
 import { Check, Copy, Link2, QrCode, Share2, X } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
-import { useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { useAppStore } from '../store/useAppStore'
 import { formatRoomCode, getRoomShareUrl } from '../utils/assets'
 
@@ -14,6 +14,16 @@ interface ShareRoomModalProps {
 export function ShareRoomModal({ code, inviteToken, open, onClose }: ShareRoomModalProps) {
   const addToast = useAppStore((s) => s.addToast)
   const [copiedType, setCopiedType] = useState<'code' | 'link' | null>(null)
+  const titleId = useId()
+
+  useEffect(() => {
+    if (!open) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [open, onClose])
 
   if (!open) return null
 
@@ -52,59 +62,60 @@ export function ShareRoomModal({ code, inviteToken, open, onClose }: ShareRoomMo
       onClick={onClose}
     >
       <div
-        className="w-full rounded-t-3xl bg-white p-6 shadow-2xl sm:max-w-sm sm:rounded-3xl"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        className="w-full rounded-t-3xl bg-white px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-5 shadow-2xl sm:max-w-sm sm:rounded-2xl sm:p-6"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mb-4 flex items-center justify-between">
+        <div className="mb-4 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <QrCode className="h-5 w-5 text-[#F15763]" />
-            <h2 className="text-lg font-bold text-neutral-900">Invite to Room</h2>
+            <QrCode className="h-5 w-5 text-[var(--color-brand)]" aria-hidden="true" />
+            <h2 id={titleId} className="text-lg font-bold text-[var(--color-ink)]">
+              Invite to Room
+            </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-full p-1.5 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700"
-            aria-label="Close"
+            className="flex h-10 w-10 items-center justify-center rounded-full text-[var(--color-ink-secondary)] transition hover:bg-[var(--color-surface-subtle)] hover:text-[var(--color-ink)]"
+            aria-label="Close invite dialog"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
         {/* QR Code */}
-        <div className="flex flex-col items-center rounded-2xl border border-neutral-100 bg-[#FFF7F5] p-5">
-          <div className="rounded-2xl bg-white p-3.5 shadow-sm">
-            <QRCodeSVG
-              value={shareUrl}
-              size={184}
-              bgColor="#FFFFFF"
-              fgColor="#1A1A1A"
-              level="M"
-              includeMargin={false}
-            />
-          </div>
-          <p className="mt-3 text-center text-xs text-neutral-500">
+        <div className="flex flex-col items-center rounded-2xl bg-[var(--color-canvas)] px-5 py-6">
+          <QRCodeSVG
+            value={shareUrl}
+            size={180}
+            bgColor="#FFF7F5"
+            fgColor="#1A1615"
+            level="M"
+            includeMargin={false}
+          />
+          <p className="mt-4 max-w-[24ch] text-center text-xs leading-relaxed text-[var(--color-ink-secondary)]">
             Scan with any phone camera or the WeChews QR scanner
           </p>
         </div>
 
         {/* 6-Digit Room Code */}
-        <div className="mt-4 flex items-center justify-between rounded-2xl border border-neutral-200 px-4 py-3">
-          <div>
-            <div className="text-[11px] font-medium uppercase tracking-wider text-neutral-400">
-              Room Code
-            </div>
-            <div className="text-2xl font-black tracking-widest text-neutral-900">
+        <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-[var(--color-border-warm)] px-4 py-3">
+          <div className="min-w-0">
+            <div className="text-xs font-semibold text-[var(--color-ink-muted)]">Room Code</div>
+            <div className="whitespace-nowrap text-2xl font-black tracking-[0.08em] text-[var(--color-ink)]">
               {formatRoomCode(code)}
             </div>
           </div>
           <button
             type="button"
             onClick={() => copyText(code, 'code')}
-            className="flex items-center gap-1.5 rounded-xl bg-neutral-100 px-3 py-2 text-xs font-semibold text-neutral-700 hover:bg-neutral-200"
+            className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-[var(--color-surface-subtle)] px-3.5 text-xs font-bold text-[var(--color-ink)] transition hover:bg-[#F3E5E1] active:scale-[0.98]"
           >
             {copiedType === 'code' ? (
               <>
-                <Check className="h-4 w-4 text-emerald-600" /> Copied
+                <Check className="h-4 w-4 text-emerald-700" /> Copied
               </>
             ) : (
               <>
@@ -119,11 +130,11 @@ export function ShareRoomModal({ code, inviteToken, open, onClose }: ShareRoomMo
           <button
             type="button"
             onClick={() => copyText(shareUrl, 'link')}
-            className="flex items-center justify-center gap-2 rounded-2xl border border-neutral-200 py-3 text-sm font-semibold text-neutral-800 hover:bg-neutral-50"
+            className="flex min-h-[46px] items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-[var(--color-border-warm)] px-3 text-sm font-bold text-[var(--color-ink)] transition hover:bg-[var(--color-surface-subtle)] active:scale-[0.98]"
           >
             {copiedType === 'link' ? (
               <>
-                <Check className="h-4 w-4 text-emerald-600" /> Link Copied
+                <Check className="h-4 w-4 text-emerald-700" /> Copied
               </>
             ) : (
               <>
@@ -134,7 +145,7 @@ export function ShareRoomModal({ code, inviteToken, open, onClose }: ShareRoomMo
           <button
             type="button"
             onClick={nativeShare}
-            className="flex items-center justify-center gap-2 rounded-2xl bg-[#F15763] py-3 text-sm font-semibold text-white shadow-sm hover:bg-[#D93E4A]"
+            className="flex min-h-[46px] items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[var(--color-brand)] px-3 text-sm font-bold text-white transition hover:bg-[var(--color-brand-dark)] active:scale-[0.98]"
           >
             <Share2 className="h-4 w-4" /> Share
           </button>

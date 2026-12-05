@@ -7,7 +7,7 @@ import {
   useTransform,
   type PanInfo,
 } from 'motion/react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { ShareRoomModal } from '../components/ShareRoomModal'
 import { dislikeRestaurant, finishSwiping, leaveRoom, likeRestaurant } from '../services/roomClient'
@@ -32,14 +32,14 @@ interface SwipeCardProps {
 
 function SwipeCard({ restaurant, isTop, stackOffset, exitDir, onSwipe }: SwipeCardProps) {
   const x = useMotionValue(0)
-  const rotate = useTransform(x, [-220, 220], [-16, 16])
+  const rotate = useTransform(x, [-220, 220], [-14, 14])
   const likeOpacity = useTransform(x, [30, 120], [0, 1])
   const nopeOpacity = useTransform(x, [-120, -30], [1, 0])
 
   const handleDragEnd = (_: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
-    if (info.offset.x > 100 || info.velocity.x > 500) {
+    if (info.offset.x > 90 || info.velocity.x > 450) {
       onSwipe('right')
-    } else if (info.offset.x < -100 || info.velocity.x < -500) {
+    } else if (info.offset.x < -90 || info.velocity.x < -450) {
       onSwipe('left')
     }
   }
@@ -51,7 +51,7 @@ function SwipeCard({ restaurant, isTop, stackOffset, exitDir, onSwipe }: SwipeCa
         rotate: isTop ? rotate : 0,
         zIndex: 10 - stackOffset,
       }}
-      initial={{ scale: 0.94, y: 18, opacity: 0.7 }}
+      initial={{ scale: 0.94, y: 16, opacity: 0.7 }}
       animate={{
         scale: 1 - stackOffset * 0.04,
         y: stackOffset * 10,
@@ -59,16 +59,18 @@ function SwipeCard({ restaurant, isTop, stackOffset, exitDir, onSwipe }: SwipeCa
       }}
       exit={{
         x: exitDir === 'right' ? 420 : -420,
-        rotate: exitDir === 'right' ? 20 : -20,
+        rotate: exitDir === 'right' ? 18 : -18,
         opacity: 0,
-        transition: { duration: 0.25 },
+        transition: { duration: 0.22, ease: [0.22, 1, 0.36, 1] },
       }}
       drag={isTop ? 'x' : false}
       dragConstraints={{ left: 0, right: 0 }}
       dragElastic={0.85}
       onDragEnd={isTop ? handleDragEnd : undefined}
       whileTap={isTop ? { cursor: 'grabbing' } : undefined}
-      className="absolute inset-0 cursor-grab select-none overflow-hidden rounded-[28px] bg-neutral-900 shadow-xl"
+      className={`absolute inset-0 select-none overflow-hidden rounded-[24px] bg-[#1A1615] shadow-xl ${
+        isTop ? 'cursor-grab touch-none' : 'pointer-events-none'
+      }`}
     >
       {/* Background illustration */}
       <img
@@ -77,40 +79,43 @@ function SwipeCard({ restaurant, isTop, stackOffset, exitDir, onSwipe }: SwipeCa
         draggable={false}
         className="h-full w-full object-cover"
       />
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-black/15" />
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-black/15" />
 
       {/* LIKE / NOPE Stamps */}
       {isTop && (
         <>
           <motion.div
             style={{ opacity: likeOpacity }}
-            className="pointer-events-none absolute left-6 top-8 -rotate-12 rounded-xl border-4 border-emerald-400 bg-emerald-500/20 px-4 py-1 text-2xl font-black tracking-widest text-emerald-300 backdrop-blur-xs"
+            className="pointer-events-none absolute left-5 top-7 -rotate-12 rounded-xl border-4 border-emerald-400 bg-emerald-500/20 px-4 py-1 text-2xl font-black tracking-widest text-emerald-200 backdrop-blur-xs"
           >
             YUM!
           </motion.div>
           <motion.div
             style={{ opacity: nopeOpacity }}
-            className="pointer-events-none absolute right-6 top-8 rotate-12 rounded-xl border-4 border-rose-400 bg-rose-500/20 px-4 py-1 text-2xl font-black tracking-widest text-rose-300 backdrop-blur-xs"
+            className="pointer-events-none absolute right-5 top-7 rotate-12 rounded-xl border-4 border-rose-400 bg-rose-500/20 px-4 py-1 text-2xl font-black tracking-widest text-rose-200 backdrop-blur-xs"
           >
             PASS
           </motion.div>
         </>
       )}
 
-      {/* Yelp external link */}
+      {/* Yelp external link — stops pointer down so tapping never starts a card drag */}
       <a
         href={restaurant.url}
         target="_blank"
         rel="noreferrer"
+        onPointerDown={(e) => e.stopPropagation()}
         onClick={(e) => e.stopPropagation()}
-        className="absolute right-4 top-4 flex items-center gap-1 rounded-full bg-black/45 px-3 py-1.5 text-xs font-bold text-white backdrop-blur-xs hover:bg-black/65"
+        className="absolute right-3.5 top-3.5 inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-black/55 px-3.5 text-xs font-bold text-white backdrop-blur-xs transition hover:bg-black/75"
       >
-        Yelp <ExternalLink className="h-3 w-3" />
+        Yelp <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
       </a>
 
       {/* Restaurant Details */}
       <div className="absolute inset-x-0 bottom-0 p-5 text-white">
-        <h2 className="text-2xl font-black leading-tight drop-shadow-xs">{restaurant.name}</h2>
+        <h2 className="line-clamp-2 text-2xl font-black leading-tight tracking-[-0.015em] drop-shadow-xs">
+          {restaurant.name}
+        </h2>
 
         {typeof restaurant.rating === 'number' && restaurant.rating > 0 && (
           <div className="mt-2 flex items-center gap-2">
@@ -133,22 +138,22 @@ function SwipeCard({ restaurant, isTop, stackOffset, exitDir, onSwipe }: SwipeCa
               <span className="rounded-md bg-white/20 px-2 py-0.5 text-xs font-bold">
                 {restaurant.price}
               </span>
-              <span>•</span>
+              <span aria-hidden="true">·</span>
             </>
           )}
           <span>{restaurant.categories.slice(0, 2).join(', ')}</span>
         </div>
 
-        <div className="mt-2.5 flex items-center gap-1.5 text-xs font-medium text-white/85">
-          <MapPin className="h-3.5 w-3.5 shrink-0 text-[#F15763]" />
+        <div className="mt-2.5 flex items-center gap-1.5 text-xs font-medium text-white/90">
+          <MapPin className="h-3.5 w-3.5 shrink-0 text-[#FF7B6B]" aria-hidden="true" />
           <span className="truncate">
             {restaurant.distance} mi away — {restaurant.address || restaurant.city}
           </span>
         </div>
 
         {restaurant.transactions.length > 0 && (
-          <div className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-white/85">
-            <Utensils className="h-3.5 w-3.5 shrink-0 text-[#F9E2C2]" />
+          <div className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-white/90">
+            <Utensils className="h-3.5 w-3.5 shrink-0 text-[var(--color-beige)]" aria-hidden="true" />
             <span>{formatTransactions(restaurant.transactions)}</span>
           </div>
         )}
@@ -167,6 +172,7 @@ export function RoundPage() {
   const navigate = useNavigate()
   const auth = useAppStore((s) => s.auth)
   const session = useAppStore((s) => s.session)
+  const leaveTitleId = useId()
 
   const initialIndex = useMemo(() => {
     if (!session || !auth) return 0
@@ -216,16 +222,20 @@ export function RoundPage() {
     [session, index, navigate],
   )
 
-  // Desktop keyboard shortcuts (ArrowLeft / ArrowRight)
+  // Desktop keyboard shortcuts (ArrowLeft / ArrowRight) & Escape to close modal
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (confirmLeave) return
+      if (e.key === 'Escape' && confirmLeave) {
+        setConfirmLeave(false)
+        return
+      }
+      if (confirmLeave || shareOpen) return
       if (e.key === 'ArrowLeft') handleSwipe('left')
       else if (e.key === 'ArrowRight') handleSwipe('right')
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [handleSwipe, confirmLeave])
+  }, [handleSwipe, confirmLeave, shareOpen])
 
   if (!session) return null
 
@@ -238,44 +248,53 @@ export function RoundPage() {
   }
 
   return (
-    <div className="relative flex min-h-[100dvh] flex-1 flex-col bg-[#FFF7F5] px-5 pb-8 pt-5 safe-top safe-bottom">
+    <div className="relative flex h-[100dvh] flex-1 flex-col overflow-x-clip bg-[var(--color-canvas)] px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] sm:px-6 sm:py-6">
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col">
         {/* Header */}
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-black text-neutral-900">Get chews-ing!</h1>
-            <p className="text-xs font-semibold text-neutral-500">
-              Restaurant {Math.min(index + 1, total)} / {total}
+        <header className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="truncate text-xl font-black tracking-[-0.02em] text-[var(--color-ink)] sm:text-2xl">
+              Get chews-ing!
+            </h1>
+            <p className="text-xs font-semibold text-[var(--color-ink-secondary)]">
+              Restaurant {Math.min(index + 1, total)} of {total}
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
               onClick={() => setShareOpen(true)}
-              className="flex items-center gap-1 rounded-full bg-white px-3.5 py-1.5 text-xs font-bold text-[#F15763] shadow-2xs ring-1 ring-[#F15763]/20 hover:bg-[#FFF0EE]"
+              className="inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-full border border-[#F15763]/25 bg-white px-3.5 text-xs font-bold text-[var(--color-brand-ink)] transition hover:bg-[var(--color-brand-soft)] active:scale-95"
             >
-              <QrCode className="h-3.5 w-3.5" /> Share
+              <QrCode className="h-3.5 w-3.5" aria-hidden="true" /> Share
             </button>
             <button
               type="button"
               onClick={() => setConfirmLeave(true)}
-              className="flex items-center gap-1 rounded-full bg-white px-3.5 py-1.5 text-xs font-bold text-neutral-600 shadow-2xs ring-1 ring-black/5 hover:bg-neutral-100"
+              className="inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--color-border-warm)] bg-white px-3.5 text-xs font-bold text-[var(--color-ink-secondary)] transition hover:bg-[var(--color-surface-subtle)] hover:text-[var(--color-ink)] active:scale-95"
             >
-              <DoorOpen className="h-3.5 w-3.5" /> Leave
+              <DoorOpen className="h-3.5 w-3.5" aria-hidden="true" /> Leave
             </button>
           </div>
-        </div>
+        </header>
 
         {/* Progress bar */}
-        <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-neutral-200">
+        <div
+          role="progressbar"
+          aria-valuenow={Math.min(index, total)}
+          aria-valuemin={0}
+          aria-valuemax={total}
+          aria-label="Swiping progress"
+          className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-[#EAD8D3]"
+        >
           <div
-            className="h-full rounded-full bg-[#F15763] transition-all duration-300"
+            className="h-full rounded-full bg-[var(--color-brand)] transition-all duration-300"
             style={{ width: `${Math.min(100, (index / Math.max(1, total)) * 100)}%` }}
           />
         </div>
 
-        {/* Card Stack */}
-        <div className="relative my-6 min-h-[440px] flex-1 sm:min-h-[500px] sm:max-h-[560px]">
+        {/* Card Stack — adapts cleanly to short and tall mobile screens */}
+        <div className="relative my-4 min-h-[340px] flex-1 sm:my-6 sm:max-h-[560px]">
           <AnimatePresence>
             {visibleCards
               .slice()
@@ -297,28 +316,31 @@ export function RoundPage() {
         </div>
 
         {/* Action Buttons */}
-        <div className="flex items-center justify-center gap-8">
+        <div className="flex items-center justify-center gap-10 pt-1">
           <button
             type="button"
             onClick={() => handleSwipe('left')}
             disabled={index >= total}
-            aria-label="Pass"
-            className="flex h-16 w-16 items-center justify-center rounded-full bg-white text-rose-500 shadow-lg ring-1 ring-black/5 transition hover:scale-105 hover:bg-rose-50 active:scale-95 disabled:opacity-40"
+            aria-label="Pass on restaurant"
+            className="flex h-16 w-16 items-center justify-center rounded-full border border-[var(--color-border-warm)] bg-white text-rose-600 shadow-md transition hover:scale-105 hover:bg-rose-50 active:scale-95 disabled:opacity-40"
           >
-            <X className="h-8 w-8 stroke-[2.8]" />
+            <X className="h-8 w-8 stroke-[2.8]" aria-hidden="true" />
           </button>
           <button
             type="button"
             onClick={() => handleSwipe('right')}
             disabled={index >= total}
-            aria-label="Like"
-            className="flex h-16 w-16 items-center justify-center rounded-full bg-[#F15763] text-white shadow-lg shadow-[#F15763]/35 transition hover:scale-105 hover:bg-[#D93E4A] active:scale-95 disabled:opacity-40"
+            aria-label="Like restaurant"
+            className="flex h-16 w-16 items-center justify-center rounded-full bg-[var(--color-brand)] text-white shadow-md shadow-[#F15763]/35 transition hover:scale-105 hover:bg-[var(--color-brand-dark)] active:scale-95 disabled:opacity-40"
           >
-            <Heart className="h-8 w-8 fill-current" />
+            <Heart className="h-8 w-8 fill-current" aria-hidden="true" />
           </button>
         </div>
 
-        <p className="mt-3 text-center text-xs font-medium text-neutral-400">
+        <p className="mt-2.5 text-center text-xs font-medium text-[var(--color-ink-muted)] sm:hidden">
+          Swipe card or tap to vote
+        </p>
+        <p className="mt-3 hidden text-center text-xs font-medium text-[var(--color-ink-muted)] sm:block">
           Drag card or use ← / → arrow keys
         </p>
       </div>
@@ -326,29 +348,34 @@ export function RoundPage() {
       {/* Confirm Leave Modal */}
       {confirmLeave && (
         <div
-          className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 p-6 backdrop-blur-xs"
+          className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 p-5 backdrop-blur-xs"
           onClick={() => setConfirmLeave(false)}
         >
           <div
-            className="w-full max-w-xs rounded-3xl bg-white p-6 text-center shadow-2xl"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={leaveTitleId}
+            className="w-full max-w-xs rounded-2xl bg-white p-6 text-center shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <h3 className="text-lg font-bold text-neutral-900">Leave Round?</h3>
-            <p className="mt-1 text-xs text-neutral-500">
+            <h3 id={leaveTitleId} className="text-lg font-bold text-[var(--color-ink)]">
+              Leave Round?
+            </h3>
+            <p className="mt-1.5 text-xs leading-relaxed text-[var(--color-ink-secondary)]">
               Your friends will keep swiping without you.
             </p>
             <div className="mt-5 grid grid-cols-2 gap-2.5">
               <button
                 type="button"
                 onClick={() => setConfirmLeave(false)}
-                className="rounded-2xl border border-neutral-200 py-2.5 text-xs font-bold text-neutral-700 hover:bg-neutral-50"
+                className="min-h-[44px] rounded-xl border border-[var(--color-border-warm)] text-xs font-bold text-[var(--color-ink)] transition hover:bg-[var(--color-surface-subtle)]"
               >
                 Stay
               </button>
               <button
                 type="button"
                 onClick={handleLeave}
-                className="rounded-2xl bg-[#F15763] py-2.5 text-xs font-bold text-white hover:bg-[#D93E4A]"
+                className="min-h-[44px] rounded-xl bg-[var(--color-brand)] text-xs font-bold text-white transition hover:bg-[var(--color-brand-dark)]"
               >
                 Leave
               </button>

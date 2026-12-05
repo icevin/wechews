@@ -131,72 +131,103 @@ export function GroupPage() {
     navigate('/', { replace: true })
   }
 
+  const selectedCount = new Set([...selectedCuisines, ...session.filters.categories]).size
+  const hostName = session.members[session.host]?.displayName ?? 'Host'
+
+  const startActionBlock = isHost ? (
+    <button
+      type="button"
+      onClick={handleStart}
+      className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-[var(--color-brand)] px-5 py-3.5 text-base font-bold text-white shadow-md shadow-[#F15763]/25 transition hover:bg-[var(--color-brand-dark)] active:scale-[0.99]"
+    >
+      <Play className="h-5 w-5 fill-current" aria-hidden="true" />
+      <span>Start Swiping ({session.filters.deckSize} spots)</span>
+    </button>
+  ) : (
+    <div className="rounded-2xl border border-[var(--color-border-warm)] bg-white px-4 py-3.5 text-center text-sm font-bold text-[var(--color-ink-secondary)]">
+      Waiting for {hostName} to start the round...
+    </div>
+  )
+
   return (
-    <div className="flex min-h-[100dvh] flex-1 flex-col bg-[#FFF7F5] safe-top safe-bottom">
-      {/* Top Banner */}
-      <header className="bg-gradient-to-r from-[#F15763] to-[#FF7B6B] text-white shadow-sm">
-        <div className="mx-auto flex w-full max-w-6xl items-center justify-between px-5 py-4 sm:px-8">
-          <div className="flex items-center gap-3">
+    <div className="flex min-h-[100dvh] flex-1 flex-col bg-[var(--color-canvas)]">
+      {/* Top Banner — extends cleanly into safe-area-inset-top */}
+      <header className="bg-gradient-to-r from-[#F15763] to-[#FF7B6B] text-white safe-top">
+        <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 px-4 pb-4 pt-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-8 sm:py-4">
+          {/* Utility Row on Mobile (Leave + Share); splits to edges on sm+ */}
+          <div className="flex items-center justify-between gap-3 sm:contents">
             <button
               type="button"
               onClick={handleLeave}
-              className="flex items-center gap-1.5 rounded-full bg-white/20 px-3.5 py-1.5 text-xs font-bold backdrop-blur-xs hover:bg-white/30"
+              className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-white/20 px-3.5 text-xs font-bold text-white transition hover:bg-white/30 active:scale-95 sm:order-1"
             >
-              <DoorOpen className="h-3.5 w-3.5" /> Leave
+              <DoorOpen className="h-4 w-4" aria-hidden="true" />
+              <span>Leave</span>
             </button>
-            <div>
-              <p className="text-[11px] font-medium text-white/80">
-                {isHost
-                  ? 'Your Dining Room'
-                  : `${session.members[session.host]?.displayName}'s Room`}
-              </p>
-              <div className="flex items-center gap-2">
-                <span className="text-xl font-black tracking-widest sm:text-2xl">
-                  {formatRoomCode(session.code)}
-                </span>
-                <span className="rounded-full bg-black/15 px-2.5 py-0.5 text-[11px] font-bold">
-                  {members.length} in room · Match at {session.majority}
-                </span>
-              </div>
-            </div>
+
+            <button
+              type="button"
+              onClick={() => setShareOpen(true)}
+              className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-white px-4 text-xs font-bold text-[var(--color-brand-ink)] shadow-xs transition hover:bg-[var(--color-canvas)] active:scale-95 sm:order-3"
+            >
+              <QrCode className="h-4 w-4" aria-hidden="true" />
+              <span className="hidden sm:inline">Share / QR Code</span>
+              <span className="sm:hidden">Share / QR</span>
+            </button>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setShareOpen(true)}
-            className="flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-bold text-[#F15763] shadow-xs hover:bg-white/90"
-          >
-            <QrCode className="h-4 w-4" />
-            <span className="hidden sm:inline">Share / QR Code</span>
-            <span className="sm:hidden">Share / QR</span>
-          </button>
+          {/* Room Identity */}
+          <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-2 sm:order-2 sm:mr-auto sm:flex-nowrap sm:items-center sm:gap-4">
+            <div className="min-w-0">
+              <p className="truncate text-xs font-medium text-white/85">
+                {isHost ? 'Your Dining Room' : `${hostName}'s Room`}
+              </p>
+              <button
+                type="button"
+                onClick={() => copyText(session.code, 'Room code')}
+                className="mt-0.5 inline-flex items-center gap-2 rounded-lg text-left transition hover:opacity-90 active:opacity-80"
+                title="Tap to copy room code"
+              >
+                <span className="whitespace-nowrap text-[26px] font-black leading-none tracking-[0.08em] sm:text-2xl">
+                  {formatRoomCode(session.code)}
+                </span>
+                <Copy className="h-3.5 w-3.5 shrink-0 text-white/80" aria-hidden="true" />
+              </button>
+            </div>
+
+            <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-black/15 px-3 py-1 text-xs font-bold text-white">
+              {members.length} in room · Match at {session.majority}
+            </span>
+          </div>
         </div>
       </header>
 
       {/* Responsive 2-Column Workspace on Desktop, Single Column on Mobile */}
-      <main className="mx-auto grid w-full max-w-6xl flex-1 gap-6 px-5 py-6 sm:px-8 lg:grid-cols-12">
+      <main className="mx-auto grid w-full max-w-6xl flex-1 gap-5 px-4 py-5 pb-8 sm:gap-6 sm:px-8 sm:py-6 lg:grid-cols-12">
         {/* Left Column: Inline QR/Share (desktop) + Members */}
-        <div className="space-y-6 lg:col-span-5">
+        <div className="space-y-5 sm:space-y-6 lg:col-span-5">
           {/* Desktop Inline Invite Card */}
-          <section className="hidden rounded-3xl bg-white p-5 shadow-xs ring-1 ring-black/5 lg:block">
-            <div className="flex items-center justify-between">
+          <section className="hidden rounded-2xl border border-[var(--color-border-warm)] bg-white p-5 lg:block">
+            <div className="flex items-center justify-between gap-3">
               <div>
-                <h2 className="text-sm font-bold text-neutral-900">Invite Friends</h2>
-                <p className="text-xs text-neutral-500">Scan QR, share link, or type code</p>
+                <h2 className="text-base font-bold text-[var(--color-ink)]">Invite Friends</h2>
+                <p className="text-xs text-[var(--color-ink-secondary)]">
+                  Scan QR, share link, or type code
+                </p>
               </div>
-              <Share2 className="h-4 w-4 text-[#F15763]" />
+              <Share2 className="h-4 w-4 shrink-0 text-[var(--color-brand)]" aria-hidden="true" />
             </div>
 
             <div className="mt-4 flex items-center gap-5">
-              <div className="shrink-0 rounded-2xl border border-neutral-100 bg-[#FFF7F5] p-3">
-                <QRCodeSVG value={shareUrl} size={124} bgColor="#FFF7F5" fgColor="#1A1A1A" />
+              <div className="shrink-0 rounded-xl bg-[var(--color-canvas)] p-3">
+                <QRCodeSVG value={shareUrl} size={120} bgColor="#FFF7F5" fgColor="#1A1615" />
               </div>
-              <div className="min-w-0 flex-1 space-y-2.5">
+              <div className="min-w-0 flex-1 space-y-3">
                 <div>
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">
+                  <div className="text-xs font-semibold text-[var(--color-ink-muted)]">
                     Room Code
                   </div>
-                  <div className="text-2xl font-black tracking-widest text-neutral-900">
+                  <div className="whitespace-nowrap text-2xl font-black tracking-[0.08em] text-[var(--color-ink)]">
                     {formatRoomCode(session.code)}
                   </div>
                 </div>
@@ -204,111 +235,128 @@ export function GroupPage() {
                   <button
                     type="button"
                     onClick={() => copyText(session.code, 'Room code')}
-                    className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-neutral-100 py-2 text-xs font-bold text-neutral-700 hover:bg-neutral-200"
+                    className="flex min-h-[40px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[var(--color-surface-subtle)] px-3 text-xs font-bold text-[var(--color-ink)] transition hover:bg-[#F3E5E1]"
                   >
-                    <Copy className="h-3.5 w-3.5" /> Code
+                    <Copy className="h-3.5 w-3.5" aria-hidden="true" /> Code
                   </button>
                   <button
                     type="button"
                     onClick={() => copyText(shareUrl, 'Invite link')}
-                    className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#FFF0EE] py-2 text-xs font-bold text-[#F15763] hover:bg-[#FFE2DE]"
+                    className="flex min-h-[40px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[var(--color-brand-soft)] px-3 text-xs font-bold text-[var(--color-brand-ink)] transition hover:bg-[var(--color-brand-soft-hover)]"
                   >
-                    <Link2 className="h-3.5 w-3.5" /> Link
+                    <Link2 className="h-3.5 w-3.5" aria-hidden="true" /> Link
                   </button>
                 </div>
               </div>
             </div>
           </section>
 
-          {/* Members */}
-          <section className="rounded-3xl bg-white p-5 shadow-xs ring-1 ring-black/5">
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-sm font-bold text-neutral-900">
+          {/* Members — flat list rows, never truncates names prematurely */}
+          <section className="rounded-2xl border border-[var(--color-border-warm)] bg-white p-4 sm:p-5">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <h2 className="text-base font-bold text-[var(--color-ink)]">
                 Members ({members.length})
               </h2>
               {isHost && (
                 <button
                   type="button"
                   onClick={() => void addBotFriend()}
-                  className="flex items-center gap-1.5 rounded-full bg-[#FFF0EE] px-3 py-1.5 text-xs font-bold text-[#F15763] transition hover:bg-[#FFE2DE]"
+                  className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--color-brand-soft)] px-3.5 text-xs font-bold text-[var(--color-brand-ink)] transition hover:bg-[var(--color-brand-soft-hover)] active:scale-95"
                 >
-                  <Bot className="h-3.5 w-3.5" /> Add Bot Friend
+                  <Bot className="h-3.5 w-3.5" aria-hidden="true" /> Add Bot Friend
                 </button>
               )}
             </div>
 
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-2">
-              {members.map((m) => (
-                <div
-                  key={m.id}
-                  className="relative flex items-center gap-3 rounded-2xl border border-neutral-100 bg-[#FFF7F5]/60 p-3"
-                >
-                  <img
-                    src={getAvatarImageUrl(m.avatarKey)}
-                    alt={m.displayName}
-                    className="h-10 w-10 shrink-0 rounded-full bg-white object-contain p-1 shadow-2xs"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1">
-                      {m.id === session.host && (
-                        <Crown className="h-3.5 w-3.5 shrink-0 text-amber-500" />
-                      )}
-                      <span className="truncate text-xs font-bold text-neutral-900">
-                        {m.displayName}
-                      </span>
+            <ul className="divide-y divide-[#F5EAE7]">
+              {members.map((m) => {
+                const isReady = m.filtersSubmitted || m.id === session.host
+                return (
+                  <li
+                    key={m.id}
+                    className="flex items-center gap-3 py-2.5 first:pt-1 last:pb-0.5"
+                  >
+                    <img
+                      src={getAvatarImageUrl(m.avatarKey)}
+                      alt={m.displayName}
+                      className="h-10 w-10 shrink-0 rounded-full bg-[var(--color-canvas)] object-contain p-1"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5">
+                        {m.id === session.host && (
+                          <Crown
+                            className="h-3.5 w-3.5 shrink-0 text-amber-500"
+                            aria-label="Room host"
+                          />
+                        )}
+                        <span className="truncate text-sm font-bold text-[var(--color-ink)]">
+                          {m.displayName}
+                        </span>
+                        {m.id === auth.user.id && (
+                          <span className="shrink-0 text-xs font-medium text-[var(--color-ink-muted)]">
+                            (You)
+                          </span>
+                        )}
+                      </div>
                     </div>
-                    <span
-                      className={`mt-0.5 inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                        m.filtersSubmitted || m.id === session.host
-                          ? 'bg-emerald-50 text-emerald-700'
-                          : 'bg-amber-50 text-amber-700'
-                      }`}
-                    >
-                      {m.filtersSubmitted || m.id === session.host ? (
-                        <>
-                          <Check className="h-2.5 w-2.5" /> Ready
-                        </>
-                      ) : (
-                        'Picking...'
-                      )}
-                    </span>
-                  </div>
 
-                  {isHost && m.id !== auth.user.id && (
-                    <button
-                      type="button"
-                      onClick={() => void kickMember(m.id)}
-                      className="rounded-full p-1 text-neutral-300 hover:bg-red-50 hover:text-red-500"
-                      title={`Remove ${m.displayName}`}
-                    >
-                      <UserX className="h-4 w-4" />
-                    </button>
-                  )}
-                </div>
-              ))}
-            </div>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <span
+                        className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold ${
+                          isReady
+                            ? 'bg-emerald-50 text-emerald-800'
+                            : 'bg-amber-50 text-amber-800'
+                        }`}
+                      >
+                        {isReady ? (
+                          <>
+                            <Check className="h-3 w-3" aria-hidden="true" /> Ready
+                          </>
+                        ) : (
+                          'Picking...'
+                        )}
+                      </span>
+
+                      {isHost && m.id !== auth.user.id && (
+                        <button
+                          type="button"
+                          onClick={() => void kickMember(m.id)}
+                          className="flex h-10 w-10 items-center justify-center rounded-full text-[var(--color-ink-muted)] transition hover:bg-red-50 hover:text-red-600"
+                          title={`Remove ${m.displayName}`}
+                          aria-label={`Remove ${m.displayName}`}
+                        >
+                          <UserX className="h-4 w-4" />
+                        </button>
+                      )}
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
           </section>
         </div>
 
-        {/* Right Column: Cuisines + Host Settings + Start CTA */}
-        <div className="space-y-6 lg:col-span-7">
+        {/* Right Column: Cuisines + Host Settings + Desktop Start CTA */}
+        <div className="space-y-5 sm:space-y-6 lg:col-span-7">
           {/* Cuisine Preferences */}
-          <section className="rounded-3xl bg-white p-5 shadow-xs ring-1 ring-black/5">
-            <div className="mb-3.5 flex items-center justify-between">
+          <section className="rounded-2xl border border-[var(--color-border-warm)] bg-white p-4 sm:p-5">
+            <div className="mb-3.5 flex flex-wrap items-start justify-between gap-2">
               <div>
-                <h2 className="text-base font-bold text-neutral-900">What are you craving?</h2>
-                <p className="text-xs text-neutral-500">
+                <h2 className="text-base font-bold text-[var(--color-ink)]">
+                  What are you craving?
+                </h2>
+                <p className="mt-0.5 text-xs text-[var(--color-ink-secondary)]">
                   Optional — leave blank to include all cuisines
                 </p>
               </div>
-              {session.filters.categories.length > 0 && (
-                <span className="rounded-full bg-[#FFF0EE] px-3 py-1 text-xs font-bold text-[#F15763]">
-                  {session.filters.categories.length} group picks
+              {selectedCount > 0 && (
+                <span className="inline-flex shrink-0 items-center rounded-full bg-[var(--color-brand-soft)] px-3 py-1 text-xs font-bold text-[var(--color-brand-ink)]">
+                  {selectedCount} selected
                 </span>
               )}
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-3 xl:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3">
               {CUISINE_CATEGORIES.map((cat) => {
                 const selected =
                   selectedCuisines.includes(cat) || session.filters.categories.includes(cat)
@@ -316,19 +364,31 @@ export function GroupPage() {
                   <button
                     key={cat}
                     type="button"
+                    aria-pressed={selected}
                     onClick={() => toggleCuisine(cat)}
-                    className={`flex items-center gap-2.5 rounded-2xl border p-2.5 text-left transition ${
+                    className={`relative flex min-h-[54px] items-center gap-2 rounded-xl border px-2.5 py-2 text-left transition active:scale-[0.98] sm:gap-2.5 sm:px-3 ${
                       selected
-                        ? 'border-[#F15763] bg-[#FFF0EE] text-[#F15763]'
-                        : 'border-neutral-100 bg-neutral-50/70 text-neutral-700 hover:bg-neutral-100'
+                        ? 'border-[var(--color-brand)] bg-[var(--color-brand-soft)] text-[var(--color-brand-ink)]'
+                        : 'border-[var(--color-border-warm)] bg-[#FFFBF9] text-[var(--color-ink)] hover:border-[#DFCBC6] hover:bg-[var(--color-canvas)]'
                     }`}
                   >
                     <img
                       src={getCuisineThumbUrl(cat)}
-                      alt={cat}
-                      className="h-9 w-9 shrink-0 rounded-xl bg-white object-contain p-1 shadow-2xs"
+                      alt=""
+                      aria-hidden="true"
+                      className="h-8 w-8 shrink-0 rounded-lg object-contain"
                     />
-                    <span className="truncate text-xs font-bold">{cat}</span>
+                    <span className="min-w-0 flex-1 text-xs font-bold leading-tight sm:text-[13px]">
+                      {cat}
+                    </span>
+                    {selected && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute right-1.5 top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-[var(--color-brand)] text-white"
+                      >
+                        <Check className="h-2.5 w-2.5 stroke-[3]" />
+                      </span>
+                    )}
                   </button>
                 )
               })}
@@ -338,7 +398,7 @@ export function GroupPage() {
               <button
                 type="button"
                 onClick={handleSubmitPreferences}
-                className="mt-4 w-full rounded-2xl bg-neutral-900 py-3 text-xs font-bold text-white hover:bg-neutral-800"
+                className="mt-4 flex min-h-[48px] w-full items-center justify-center rounded-xl bg-[#1A1615] px-4 text-sm font-bold text-white transition hover:bg-neutral-800 active:scale-[0.99]"
               >
                 {me?.filtersSubmitted ? 'Update My Preferences' : 'Submit My Preferences'}
               </button>
@@ -347,15 +407,20 @@ export function GroupPage() {
 
           {/* Host Settings */}
           {isHost && (
-            <section className="space-y-4 rounded-3xl bg-white p-5 shadow-xs ring-1 ring-black/5">
+            <section className="space-y-4 rounded-2xl border border-[var(--color-border-warm)] bg-white p-4 sm:p-5">
               <div className="flex items-center gap-2">
-                <SlidersHorizontal className="h-4 w-4 text-[#F15763]" />
-                <h2 className="text-base font-bold text-neutral-900">Room Settings</h2>
+                <SlidersHorizontal
+                  className="h-4 w-4 text-[var(--color-brand)]"
+                  aria-hidden="true"
+                />
+                <h2 className="text-base font-bold text-[var(--color-ink)]">Room Settings</h2>
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <div className="mb-1.5 text-xs font-semibold text-neutral-600">Price Range</div>
+                  <div className="mb-2 text-xs font-semibold text-[var(--color-ink-secondary)]">
+                    Price Range
+                  </div>
                   <div className="grid grid-cols-4 gap-2">
                     {PRICE_OPTIONS.map(({ level, label }) => {
                       const active = session.filters.price.includes(level)
@@ -363,11 +428,12 @@ export function GroupPage() {
                         <button
                           key={level}
                           type="button"
+                          aria-pressed={active}
                           onClick={() => togglePrice(level)}
-                          className={`rounded-xl border py-2 text-xs font-bold transition ${
+                          className={`min-h-[44px] rounded-xl border text-sm font-bold transition active:scale-95 ${
                             active
-                              ? 'border-[#F15763] bg-[#F15763] text-white'
-                              : 'border-neutral-200 bg-neutral-50 text-neutral-700 hover:bg-neutral-100'
+                              ? 'border-[var(--color-brand)] bg-[var(--color-brand)] text-white'
+                              : 'border-[var(--color-border-warm)] bg-[var(--color-canvas)] text-[var(--color-ink)] hover:bg-[var(--color-surface-subtle)]'
                           }`}
                         >
                           {label}
@@ -377,10 +443,10 @@ export function GroupPage() {
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between rounded-2xl bg-neutral-50 px-4 py-3">
-                  <div>
-                    <div className="text-[11px] font-semibold text-neutral-400">Area</div>
-                    <div className="text-xs font-bold text-neutral-800">
+                <div className="flex items-center justify-between gap-3 rounded-xl bg-[var(--color-canvas)] px-3.5 py-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="text-xs font-semibold text-[var(--color-ink-muted)]">Area</div>
+                    <div className="truncate text-sm font-bold text-[var(--color-ink)]">
                       {session.filters.locationLabel}
                     </div>
                   </div>
@@ -388,19 +454,22 @@ export function GroupPage() {
                     type="button"
                     disabled={locating}
                     onClick={handleUseLocation}
-                    className="flex items-center gap-1 rounded-xl bg-white px-3 py-1.5 text-xs font-bold text-[#F15763] shadow-2xs ring-1 ring-black/5 hover:bg-[#FFF0EE]"
+                    className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-[var(--color-border-warm)] bg-white px-3 text-xs font-bold text-[var(--color-brand-ink)] transition hover:bg-[var(--color-brand-soft)] disabled:opacity-60"
                   >
-                    <LocateFixed className="h-3.5 w-3.5" />
+                    <LocateFixed className="h-3.5 w-3.5" aria-hidden="true" />
                     {locating ? 'Locating...' : 'Use GPS'}
                   </button>
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
-                <label className="block rounded-2xl bg-neutral-50 p-3.5">
-                  <div className="flex justify-between text-xs font-semibold text-neutral-600">
+              {/* Stacked full-width sliders on mobile for comfortable thumb dragging */}
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <label className="block rounded-xl bg-[var(--color-canvas)] px-3.5 py-3">
+                  <div className="flex items-center justify-between text-xs font-semibold text-[var(--color-ink-secondary)]">
                     <span>Deck Size</span>
-                    <span className="font-bold text-[#F15763]">{session.filters.deckSize}</span>
+                    <span className="text-sm font-bold text-[var(--color-brand-ink)]">
+                      {session.filters.deckSize} spots
+                    </span>
                   </div>
                   <input
                     type="range"
@@ -410,49 +479,45 @@ export function GroupPage() {
                     onChange={(e) =>
                       void updateHostFilters({ deckSize: Number(e.target.value) })
                     }
-                    className="mt-2 w-full accent-[#F15763]"
+                    className="wechews-slider mt-1"
                   />
                 </label>
 
-                <label className="block rounded-2xl bg-neutral-50 p-3.5">
-                  <div className="flex justify-between text-xs font-semibold text-neutral-600">
+                <label className="block rounded-xl bg-[var(--color-canvas)] px-3.5 py-3">
+                  <div className="flex items-center justify-between text-xs font-semibold text-[var(--color-ink-secondary)]">
                     <span>Match At</span>
-                    <span className="font-bold text-[#F15763]">
-                      {session.majority}/{members.length}
+                    <span className="text-sm font-bold text-[var(--color-brand-ink)]">
+                      {session.majority} of {members.length}
                     </span>
                   </div>
-                  <input
-                    type="range"
-                    min={1}
-                    max={Math.max(1, members.length)}
-                    value={session.majority}
-                    onChange={(e) => void updateHostFilters({}, Number(e.target.value))}
-                    className="mt-2 w-full accent-[#F15763]"
-                  />
+                  {members.length > 1 ? (
+                    <input
+                      type="range"
+                      min={1}
+                      max={members.length}
+                      value={session.majority}
+                      onChange={(e) => void updateHostFilters({}, Number(e.target.value))}
+                      className="wechews-slider mt-1"
+                    />
+                  ) : (
+                    <p className="mt-2.5 text-xs text-[var(--color-ink-muted)]">
+                      Adjusts once friends join the room
+                    </p>
+                  )}
                 </label>
               </div>
             </section>
           )}
 
-          {/* Start CTA */}
-          <div>
-            {isHost ? (
-              <button
-                type="button"
-                onClick={handleStart}
-                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#F15763] py-4 text-base font-bold text-white shadow-lg shadow-[#F15763]/30 transition hover:bg-[#D93E4A] active:scale-[0.99]"
-              >
-                <Play className="h-5 w-5 fill-current" />
-                Start Swiping ({session.filters.deckSize} spots)
-              </button>
-            ) : (
-              <div className="rounded-2xl bg-white py-4 text-center text-sm font-bold text-neutral-500 shadow-xs ring-1 ring-black/5">
-                Waiting for {session.members[session.host]?.displayName} to start the round...
-              </div>
-            )}
-          </div>
+          {/* Desktop Inline Start CTA */}
+          <div className="hidden lg:block">{startActionBlock}</div>
         </div>
       </main>
+
+      {/* Mobile Sticky Bottom Action Bar */}
+      <div className="sticky bottom-0 z-20 border-t border-[var(--color-border-warm)] bg-[#FFF7F5]/95 px-4 pb-[max(0.875rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-xs lg:hidden">
+        {startActionBlock}
+      </div>
 
       <ShareRoomModal code={session.code} open={shareOpen} onClose={() => setShareOpen(false)} />
     </div>

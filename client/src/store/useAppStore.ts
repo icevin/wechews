@@ -66,7 +66,8 @@ export const useAppStore = create<AppState>()(
 
       addToast: (text, tone = 'info') => {
         const id = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
-        set({ toasts: [...get().toasts.slice(-3), { id, text, tone }] })
+        const filtered = get().toasts.filter((t) => t.text !== text)
+        set({ toasts: [...filtered.slice(-1), { id, text, tone }] })
         setTimeout(() => {
           set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) }))
         }, 3500)

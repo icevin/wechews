@@ -57,102 +57,116 @@ export function TopThreePage() {
   }
 
   return (
-    <div className="flex min-h-[100dvh] flex-1 flex-col bg-[#FFF7F5] px-5 pb-8 pt-8 safe-top safe-bottom sm:px-8">
-      <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col justify-between">
-        <div className="text-center">
-          <span className="inline-block rounded-full bg-[#F9E2C2] px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-neutral-800">
-            Tiebreaker
-          </span>
-          <h1 className="mt-2.5 text-3xl font-black text-neutral-900 sm:text-4xl">
+    <div className="flex min-h-[100dvh] flex-1 flex-col bg-[var(--color-canvas)] px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[max(1.75rem,env(safe-area-inset-top))] sm:px-8 sm:py-10">
+      <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col justify-between gap-6">
+        <header className="text-center">
+          <h1 className="text-3xl font-black tracking-[-0.02em] text-[var(--color-ink)] sm:text-4xl">
             Top 3 Options
           </h1>
-          <p className="mt-1.5 text-sm font-medium text-neutral-500">
+          <p className="mx-auto mt-2 max-w-md text-sm font-medium leading-relaxed text-[var(--color-ink-secondary)]">
             {isHost
-              ? 'No majority match! Pick a winner for the group or hit Randomize.'
-              : `No majority match! Waiting for ${session.members[session.host]?.displayName} to pick from the Top 3.`}
+              ? 'Tiebreaker — no majority match. Pick a winner for the group or hit Randomize.'
+              : `Tiebreaker — waiting for ${session.members[session.host]?.displayName} to pick from the Top 3.`}
           </p>
-        </div>
+        </header>
 
         {/* 1 col on mobile, 3-column horizontal podium on desktop */}
-        <div className="my-8 grid gap-4 md:grid-cols-3">
+        <div
+          role={isHost ? 'radiogroup' : undefined}
+          aria-label="Top 3 restaurant choices"
+          className="grid gap-3.5 md:grid-cols-3 md:gap-4"
+        >
           {topRestaurants.map(({ restaurant, likes }, idx) => {
             const isSelected = idx === selectedIdx
             return (
-              <button
+              <div
                 key={restaurant.id}
-                type="button"
-                disabled={!isHost}
-                onClick={() => setSelectedIdx(idx)}
-                className={`flex items-center gap-4 rounded-3xl border-2 p-4 text-left transition md:flex-col md:items-center md:p-6 md:text-center ${
+                className={`relative flex flex-col rounded-2xl border-2 bg-white transition ${
                   isSelected
-                    ? 'border-[#F15763] bg-white shadow-xl shadow-[#F15763]/15 md:-translate-y-1'
-                    : 'border-transparent bg-white/85 shadow-xs hover:bg-white'
+                    ? 'border-[var(--color-brand)] shadow-md shadow-[#F15763]/12 md:-translate-y-1'
+                    : 'border-[var(--color-border-warm)] hover:border-[#DFCBC6]'
                 }`}
               >
-                <img
-                  src={getAvatarImageUrl(restaurant.imageKey)}
-                  alt={restaurant.name}
-                  className="h-16 w-16 shrink-0 rounded-2xl bg-[#FFF7F5] object-contain p-2 md:h-24 md:w-24"
-                />
+                <button
+                  type="button"
+                  role={isHost ? 'radio' : undefined}
+                  aria-checked={isHost ? isSelected : undefined}
+                  disabled={!isHost}
+                  onClick={() => setSelectedIdx(idx)}
+                  className="flex flex-1 items-center gap-4 p-4 text-left disabled:cursor-default md:flex-col md:items-center md:p-6 md:pb-4 md:text-center"
+                >
+                  <img
+                    src={getAvatarImageUrl(restaurant.imageKey)}
+                    alt={restaurant.name}
+                    className="h-16 w-16 shrink-0 rounded-xl bg-[var(--color-canvas)] object-contain p-2 md:h-24 md:w-24"
+                  />
 
-                <div className="min-w-0 flex-1 md:w-full">
-                  <div className="flex items-center justify-between gap-2 md:justify-center">
-                    <span className="inline-flex items-center gap-1 rounded-full bg-[#F15763] px-2.5 py-0.5 text-xs font-bold text-white">
-                      <Heart className="h-3 w-3 fill-current" /> {likes}{' '}
-                      {likes === 1 ? 'like' : 'likes'}
-                    </span>
-                    <a
-                      href={restaurant.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      onClick={(e) => e.stopPropagation()}
-                      className="inline-flex items-center gap-0.5 text-xs font-semibold text-neutral-400 hover:text-[#F15763]"
-                    >
-                      Yelp <ExternalLink className="h-3 w-3" />
-                    </a>
-                  </div>
+                  <div className="min-w-0 flex-1 md:w-full">
+                    <div className="flex items-center justify-between gap-2 md:justify-center">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[var(--color-brand)] px-2.5 py-0.5 text-xs font-bold text-white">
+                        <Heart className="h-3 w-3 fill-current" aria-hidden="true" /> {likes}{' '}
+                        {likes === 1 ? 'like' : 'likes'}
+                      </span>
+                      {isSelected && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[var(--color-brand-soft)] px-2 py-0.5 text-xs font-bold text-[var(--color-brand-ink)]">
+                          <Check className="h-3 w-3" aria-hidden="true" /> Picked
+                        </span>
+                      )}
+                    </div>
 
-                  <h2 className="mt-2 truncate text-base font-bold text-neutral-900 md:text-lg">
-                    {restaurant.name}
-                  </h2>
-                  <div className="mt-1 flex items-center gap-2 md:justify-center">
-                    <img
-                      src={getStarImageUrl(restaurant.rating)}
-                      alt={`${restaurant.rating} stars`}
-                      className="h-3.5 object-contain"
-                    />
-                    <span className="truncate text-xs text-neutral-500">
-                      {restaurant.price} • {restaurant.categories.slice(0, 2).join(', ')}
-                    </span>
+                    <h2 className="mt-2 line-clamp-2 text-base font-bold leading-snug text-[var(--color-ink)] md:text-lg">
+                      {restaurant.name}
+                    </h2>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-2 md:justify-center">
+                      <img
+                        src={getStarImageUrl(restaurant.rating)}
+                        alt={`${restaurant.rating} stars`}
+                        className="h-3.5 object-contain"
+                      />
+                      <span className="text-xs font-medium text-[var(--color-ink-secondary)]">
+                        {restaurant.price} · {restaurant.categories.slice(0, 2).join(', ')}
+                      </span>
+                    </div>
                   </div>
+                </button>
+
+                <div className="border-t border-[#F5EAE7] px-4 py-2 text-right md:text-center">
+                  <a
+                    href={restaurant.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex min-h-[32px] items-center gap-1 text-xs font-bold text-[var(--color-ink-secondary)] transition hover:text-[var(--color-brand-ink)]"
+                  >
+                    View on Yelp <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                  </a>
                 </div>
-              </button>
+              </div>
             )
           })}
         </div>
 
-        <div className="mx-auto w-full max-w-md">
+        <div className="mx-auto w-full max-w-md pt-2">
           {isHost ? (
             <div className="grid grid-cols-2 gap-3">
               <button
                 type="button"
                 disabled={spinning}
                 onClick={handleRandomize}
-                className="flex items-center justify-center gap-2 rounded-2xl border-2 border-[#F15763] bg-white py-3.5 text-sm font-bold text-[#F15763] hover:bg-[#FFF0EE] disabled:opacity-50"
+                className="flex min-h-[50px] items-center justify-center gap-2 rounded-2xl border-2 border-[var(--color-brand)] bg-white px-4 text-sm font-bold text-[var(--color-brand-ink)] transition hover:bg-[var(--color-brand-soft)] active:scale-[0.98] disabled:opacity-50"
               >
-                <Dices className="h-4 w-4" /> Randomize
+                <Dices className="h-4 w-4" aria-hidden="true" /> Randomize
               </button>
               <button
                 type="button"
                 disabled={spinning}
                 onClick={handleConfirm}
-                className="flex items-center justify-center gap-2 rounded-2xl bg-[#F15763] py-3.5 text-sm font-bold text-white shadow-md shadow-[#F15763]/30 hover:bg-[#D93E4A] disabled:opacity-50"
+                className="flex min-h-[50px] items-center justify-center gap-2 rounded-2xl bg-[var(--color-brand)] px-4 text-sm font-bold text-white shadow-md shadow-[#F15763]/25 transition hover:bg-[var(--color-brand-dark)] active:scale-[0.98] disabled:opacity-50"
               >
-                <Check className="h-4 w-4" /> Choose This
+                <Check className="h-4 w-4" aria-hidden="true" /> Choose This
               </button>
             </div>
           ) : (
-            <div className="rounded-2xl bg-white py-3.5 text-center text-xs font-bold text-neutral-500 shadow-2xs">
+            <div className="rounded-2xl border border-[var(--color-border-warm)] bg-white px-4 py-3.5 text-center text-sm font-bold text-[var(--color-ink-secondary)]">
               Waiting for host to lock in the pick...
             </div>
           )}

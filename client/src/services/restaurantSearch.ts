@@ -13,6 +13,16 @@ interface OverpassElement {
   tags?: Record<string, string>
 }
 
+const OVERPASS_ENDPOINTS = [
+  'https://overpass-api.de/api/interpreter',
+  'https://overpass.kumi.systems/api/interpreter',
+  'https://lz4.overpass-api.de/api/interpreter',
+]
+
+export function isMockRestaurantsEnabled(): boolean {
+  return import.meta.env.VITE_USE_MOCK_RESTAURANTS === 'true'
+}
+
 function haversineMiles(lat1: number, lon1: number, lat2: number, lon2: number): number {
   const toRad = (deg: number) => (deg * Math.PI) / 180
   const R = 3958.8
@@ -84,7 +94,20 @@ function classifyCuisine(
       imageKey: 'Indian',
     }
   }
-  if (match(['mexican', 'taco', 'burrito', 'tex-mex', 'latin', 'peruvian', 'cuban', 'brazilian', 'colombian', 'salvadoran'])) {
+  if (
+    match([
+      'mexican',
+      'taco',
+      'burrito',
+      'tex-mex',
+      'latin',
+      'peruvian',
+      'cuban',
+      'brazilian',
+      'colombian',
+      'salvadoran',
+    ])
+  ) {
     return {
       cuisineGroup: 'Latin American',
       categories: match(['peruvian'])
@@ -104,7 +127,19 @@ function classifyCuisine(
   if (match(['french', 'crepe', 'bistro'])) {
     return { cuisineGroup: 'European', categories: ['French', 'Bistro'], imageKey: 'French' }
   }
-  if (match(['german', 'spanish', 'tapas', 'irish', 'british', 'polish', 'russian', 'swedish', 'european'])) {
+  if (
+    match([
+      'german',
+      'spanish',
+      'tapas',
+      'irish',
+      'british',
+      'polish',
+      'russian',
+      'swedish',
+      'european',
+    ])
+  ) {
     return {
       cuisineGroup: 'European',
       categories: match(['spanish', 'tapas']) ? ['Spanish', 'Tapas'] : ['European', 'Pubs'],
@@ -122,7 +157,20 @@ function classifyCuisine(
       imageKey: match(['greek']) ? 'Greek' : 'Mediterranean',
     }
   }
-  if (match(['middle_eastern', 'lebanese', 'persian', 'turkish', 'kebab', 'falafel', 'shawarma', 'halal', 'moroccan', 'arab'])) {
+  if (
+    match([
+      'middle_eastern',
+      'lebanese',
+      'persian',
+      'turkish',
+      'kebab',
+      'falafel',
+      'shawarma',
+      'halal',
+      'moroccan',
+      'arab',
+    ])
+  ) {
     return {
       cuisineGroup: 'Middle Eastern',
       categories: ['Middle Eastern', 'Kebabs'],
@@ -143,7 +191,23 @@ function classifyCuisine(
       imageKey: 'Hawaiian',
     }
   }
-  if (match(['burger', 'american', 'bbq', 'barbecue', 'steak', 'wings', 'sandwich', 'diner', 'breakfast', 'brunch', 'soul_food', 'seafood', 'salad'])) {
+  if (
+    match([
+      'burger',
+      'american',
+      'bbq',
+      'barbecue',
+      'steak',
+      'wings',
+      'sandwich',
+      'diner',
+      'breakfast',
+      'brunch',
+      'soul_food',
+      'seafood',
+      'salad',
+    ])
+  ) {
     return {
       cuisineGroup: 'American',
       categories: match(['burger'])
@@ -182,10 +246,12 @@ function classifyCuisine(
   const generals = ['General1', 'General2', 'General3']
   const niceTag = tokens[0]
     ? tokens[0].replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
-    : 'Local Eats'
+    : amenity === 'fast_food'
+      ? 'Quick Bites'
+      : 'Restaurant'
   return {
     cuisineGroup: 'American',
-    categories: [niceTag, 'Dining'],
+    categories: [niceTag],
     imageKey: generals[seed % generals.length],
   }
 }
@@ -199,127 +265,138 @@ function shuffle<T>(items: T[]): T[] {
   return copy
 }
 
+async function queryOverpassMirrors(query: string): Promise<OverpassElement[]> {
+  let lastError: unknown = null
+
+  for (const endpoint of OVERPASS_ENDPOINTS) {
+    try {
+      const controller = new AbortController()
+      const timer = setTimeout(() => controller.abort(), 7000)
+
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: `data=${encodeURIComponent(query)}`,
+        signal: controller.signal,
+      })
+      clearTimeout(timer)
+
+      if (!res.ok) {
+        lastError = new Error(`Overpass HTTP ${res.status}`)
+        continue
+      }
+      const data = (await res.json()) as { elements?: OverpassElement[] }
+      return data.elements ?? []
+    } catch (err) {
+      lastError = err
+    }
+  }
+
+  throw lastError ?? new Error('Unable to reach OpenStreetMap restaurant service.')
+}
+
 export async function fetchRestaurantsForFilters(filters: SessionFilters): Promise<Restaurant[]> {
   const limit = Math.max(3, Math.min(20, filters.deckSize || 10))
+
+  // Only allow mock restaurant data when explicitly enabled for testing environments
+  if (isMockRestaurantsEnabled()) {
+    return queryMockRestaurants(filters)
+  }
+
   const lat = filters.latitude
   const lng = filters.longitude
-
   if (typeof lat !== 'number' || typeof lng !== 'number') {
-    return queryMockRestaurants(filters)
+    throw new Error('Please choose a location on the map before starting.')
   }
 
-  const radiusMeters = Math.min(25000, Math.max(1200, Math.round((filters.radiusMiles || 5) * 1609.34)))
-  const query = `[out:json][timeout:6];(node["amenity"~"^(restaurant|cafe|fast_food)$"]["name"](around:${radiusMeters},${lat},${lng});way["amenity"~"^(restaurant|cafe|fast_food)$"]["name"](around:${radiusMeters},${lat},${lng}););out center 80;`
+  const radiusMeters = Math.min(
+    40000,
+    Math.max(1200, Math.round((filters.radiusMiles || 5) * 1609.34)),
+  )
+  const query = `[out:json][timeout:8];(node["amenity"~"^(restaurant|cafe|fast_food)$"]["name"](around:${radiusMeters},${lat},${lng});way["amenity"~"^(restaurant|cafe|fast_food)$"]["name"](around:${radiusMeters},${lat},${lng}););out center 100;`
 
+  let elements: OverpassElement[]
   try {
-    const controller = new AbortController()
-    const timer = setTimeout(() => controller.abort(), 5000)
-
-    const res = await fetch('https://overpass-api.de/api/interpreter', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: `data=${encodeURIComponent(query)}`,
-      signal: controller.signal,
-    })
-    clearTimeout(timer)
-
-    if (!res.ok) {
-      return queryMockRestaurants(filters)
-    }
-
-    const data = (await res.json()) as { elements?: OverpassElement[] }
-    const elements = data.elements ?? []
-    const seenNames = new Set<string>()
-    const fallbackCity =
-      filters.locationLabel && !filters.locationLabel.startsWith('Near You')
-        ? filters.locationLabel.split(',')[0].trim()
-        : 'Nearby'
-
-    const parsed: Restaurant[] = []
-    for (const el of elements) {
-      const tags = el.tags
-      const name = tags?.name?.trim()
-      if (!name || seenNames.has(name.toLowerCase())) continue
-
-      const elLat = el.lat ?? el.center?.lat
-      const elLng = el.lon ?? el.center?.lon
-      if (typeof elLat !== 'number' || typeof elLng !== 'number') continue
-
-      seenNames.add(name.toLowerCase())
-
-      const h = hashId(el.id)
-      const { cuisineGroup, categories, imageKey } = classifyCuisine(
-        tags?.cuisine,
-        tags?.amenity,
-        h,
-      )
-
-      const priceLevel = (
-        tags?.amenity === 'fast_food' ? 1 : ((h % 3) + 1)
-      ) as 1 | 2 | 3 | 4
-      const price = ('$'.repeat(priceLevel)) as Restaurant['price']
-      const ratingSteps = [3.5, 4, 4, 4.5, 4.5, 5]
-      const rating = ratingSteps[h % ratingSteps.length]
-      const reviewCount = 45 + (h % 950)
-      const city = tags?.['addr:city']?.trim() || fallbackCity
-      const streetPart = [tags?.['addr:housenumber'], tags?.['addr:street']]
-        .filter(Boolean)
-        .join(' ')
-      const address = streetPart ? `${streetPart}, ${city}` : filters.locationLabel || city
-      const dist = haversineMiles(lat, lng, elLat, elLng)
-      const transactions: Restaurant['transactions'] =
-        tags?.delivery === 'yes'
-          ? ['delivery', 'pickup']
-          : tags?.takeaway === 'yes'
-            ? ['pickup']
-            : ['pickup', 'delivery']
-
-      parsed.push({
-        id: `osm_${el.id}`,
-        name,
-        distance: Math.max(0.1, dist).toFixed(1),
-        reviewCount,
-        rating,
-        price,
-        priceLevel,
-        phone: tags?.phone || tags?.['contact:phone'] || '',
-        city,
-        address,
-        latitude: elLat,
-        longitude: elLng,
-        url: `https://www.yelp.com/search?find_desc=${encodeURIComponent(name)}&find_loc=${encodeURIComponent(city)}`,
-        transactions,
-        categories,
-        cuisineGroup,
-        imageKey,
-      })
-    }
-
-    let filtered = parsed
-    if (filters.categories.length > 0) {
-      const allowed = new Set(filters.categories)
-      const byCuisine = filtered.filter((r) => allowed.has(r.cuisineGroup))
-      if (byCuisine.length >= 3) {
-        filtered = byCuisine
-      }
-    }
-    if (filters.price.length > 0) {
-      const allowedPrices = new Set(filters.price)
-      const byPrice = filtered.filter((r) => allowedPrices.has(r.priceLevel))
-      if (byPrice.length >= 3) {
-        filtered = byPrice
-      }
-    }
-
-    const picked = shuffle(filtered).slice(0, limit)
-    if (picked.length >= Math.min(3, limit)) {
-      return picked
-    }
-
-    // Supplement with localized mock restaurants if Overpass had fewer than 3 matches
-    const supplemental = queryMockRestaurants({ ...filters, deckSize: limit - picked.length })
-    return [...picked, ...supplemental].slice(0, limit)
+    elements = await queryOverpassMirrors(query)
   } catch {
-    return queryMockRestaurants(filters)
+    throw new Error(
+      'Could not load nearby restaurants right now. Please wait a moment and try again.',
+    )
   }
+
+  const seenNames = new Set<string>()
+  const fallbackCity =
+    filters.locationLabel && !filters.locationLabel.startsWith('Near You')
+      ? filters.locationLabel.split(',')[0].trim()
+      : 'Nearby'
+
+  const parsed: Restaurant[] = []
+  for (const el of elements) {
+    const tags = el.tags
+    const name = tags?.name?.trim()
+    if (!name || seenNames.has(name.toLowerCase())) continue
+
+    const elLat = el.lat ?? el.center?.lat
+    const elLng = el.lon ?? el.center?.lon
+    if (typeof elLat !== 'number' || typeof elLng !== 'number') continue
+
+    seenNames.add(name.toLowerCase())
+
+    const h = hashId(el.id)
+    const { cuisineGroup, categories, imageKey } = classifyCuisine(
+      tags?.cuisine,
+      tags?.amenity,
+      h,
+    )
+
+    const city = tags?.['addr:city']?.trim() || fallbackCity
+    const streetPart = [tags?.['addr:housenumber'], tags?.['addr:street']]
+      .filter(Boolean)
+      .join(' ')
+    const address = streetPart ? `${streetPart}, ${city}` : filters.locationLabel || city
+    const dist = haversineMiles(lat, lng, elLat, elLng)
+
+    const transactions: Restaurant['transactions'] = []
+    if (tags?.takeaway === 'yes' || tags?.takeaway === 'only') transactions.push('pickup')
+    if (tags?.delivery === 'yes') transactions.push('delivery')
+    if (tags?.reservation === 'yes' || tags?.reservation === 'recommended') {
+      transactions.push('restaurant_reservation')
+    }
+
+    parsed.push({
+      id: `osm_${el.id}`,
+      name,
+      distance: Math.max(0.1, dist).toFixed(1),
+      phone: tags?.phone || tags?.['contact:phone'] || '',
+      city,
+      address,
+      latitude: elLat,
+      longitude: elLng,
+      url: `https://www.yelp.com/search?find_desc=${encodeURIComponent(name)}&find_loc=${encodeURIComponent(city)}`,
+      ...(tags?.website || tags?.['contact:website']
+        ? { website: tags.website || tags['contact:website'] }
+        : {}),
+      ...(tags?.opening_hours ? { openingHours: tags.opening_hours } : {}),
+      transactions,
+      categories,
+      cuisineGroup,
+      imageKey,
+    })
+  }
+
+  let filtered = parsed
+  if (filters.categories.length > 0) {
+    const allowed = new Set(filters.categories)
+    filtered = filtered.filter((r) => allowed.has(r.cuisineGroup))
+  }
+
+  if (filtered.length === 0) {
+    throw new Error(
+      filters.categories.length > 0
+        ? `No matching restaurants found near ${filters.locationLabel}. Try clearing cuisine filters or increasing your search radius.`
+        : `No restaurants found near ${filters.locationLabel}. Try increasing your search radius on the map.`,
+    )
+  }
+
+  return shuffle(filtered).slice(0, limit)
 }

@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { X } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { isMockRestaurantsEnabled } from '../services/restaurantSearch'
 import { useAppStore } from '../store/useAppStore'
 
 interface AppShellProps {
@@ -10,9 +11,15 @@ interface AppShellProps {
 export function AppShell({ children }: AppShellProps) {
   const toasts = useAppStore((s) => s.toasts)
   const dismissToast = useAppStore((s) => s.dismissToast)
+  const mockMode = isMockRestaurantsEnabled()
 
   return (
     <div className="relative flex min-h-[100dvh] w-full flex-col bg-[#FFF7F5] text-neutral-900">
+      {mockMode && (
+        <div className="bg-amber-400 px-3 py-1 text-center text-[11px] font-bold text-neutral-900">
+          TEST ENVIRONMENT · Using Mock Restaurant Data
+        </div>
+      )}
       {children}
 
       {/* Global Toast Overlay */}

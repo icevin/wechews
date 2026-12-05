@@ -862,7 +862,7 @@ export function queryMockRestaurants(filters: SessionFilters): Restaurant[] {
 
   if (filters.price.length > 0) {
     const allowedPrices = new Set(filters.price)
-    results = results.filter((r) => allowedPrices.has(r.priceLevel))
+    results = results.filter((r) => r.priceLevel !== undefined && allowedPrices.has(r.priceLevel))
   }
 
   const limit = Math.max(3, Math.min(20, filters.deckSize || 10))

@@ -58,19 +58,27 @@ export function MatchPage() {
                 <h2 className="truncate text-2xl font-black drop-shadow-xs sm:text-3xl">
                   {winner.name}
                 </h2>
-                <div className="mt-1.5 flex items-center gap-2">
-                  <img
-                    src={getStarImageUrl(winner.rating)}
-                    alt={`${winner.rating} stars`}
-                    className="h-4 object-contain"
-                  />
-                  <span className="text-xs font-semibold text-white/90">
-                    {winner.reviewCount.toLocaleString()} reviews
-                  </span>
-                </div>
+                {typeof winner.rating === 'number' && winner.rating > 0 && (
+                  <div className="mt-1.5 flex items-center gap-2">
+                    <img
+                      src={getStarImageUrl(winner.rating)}
+                      alt={`${winner.rating} stars`}
+                      className="h-4 object-contain"
+                    />
+                    {typeof winner.reviewCount === 'number' && winner.reviewCount > 0 && (
+                      <span className="text-xs font-semibold text-white/90">
+                        {winner.reviewCount.toLocaleString()} reviews
+                      </span>
+                    )}
+                  </div>
+                )}
                 <div className="mt-1.5 flex items-center gap-1.5 text-sm font-semibold text-white/95">
-                  <span>{winner.price}</span>
-                  <span>•</span>
+                  {winner.price && (
+                    <>
+                      <span>{winner.price}</span>
+                      <span>•</span>
+                    </>
+                  )}
                   <span>{winner.categories.slice(0, 2).join(', ')}</span>
                 </div>
                 <div className="mt-1.5 flex items-center gap-1 text-xs text-white/90">
@@ -89,8 +97,19 @@ export function MatchPage() {
                 rel="noreferrer"
                 className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#F15763] py-3.5 text-sm font-bold text-white shadow-md shadow-[#F15763]/30 hover:bg-[#D93E4A]"
               >
-                Open on Yelp <ExternalLink className="h-4 w-4" />
+                Search on Yelp <ExternalLink className="h-4 w-4" />
               </a>
+
+              {winner.website && (
+                <a
+                  href={winner.website}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex w-full items-center justify-center gap-2 rounded-2xl border border-neutral-200 bg-neutral-50 py-3 text-sm font-bold text-neutral-800 hover:bg-neutral-100"
+                >
+                  Visit Website <ExternalLink className="h-4 w-4" />
+                </a>
+              )}
 
               {winner.phone && (
                 <a

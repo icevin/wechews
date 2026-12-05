@@ -124,13 +124,17 @@ export function TopThreePage() {
                     {restaurant.name}
                   </h2>
                   <div className="mt-1 flex items-center gap-2 md:justify-center">
-                    <img
-                      src={getStarImageUrl(restaurant.rating)}
-                      alt={`${restaurant.rating} stars`}
-                      className="h-3.5 object-contain"
-                    />
+                    {typeof restaurant.rating === 'number' && restaurant.rating > 0 && (
+                      <img
+                        src={getStarImageUrl(restaurant.rating)}
+                        alt={`${restaurant.rating} stars`}
+                        className="h-3.5 object-contain"
+                      />
+                    )}
                     <span className="truncate text-xs text-neutral-500">
-                      {restaurant.price} • {restaurant.categories.slice(0, 2).join(', ')}
+                      {[restaurant.price, restaurant.categories.slice(0, 2).join(', '), `${restaurant.distance} mi`]
+                        .filter(Boolean)
+                        .join(' • ')}
                     </span>
                   </div>
                 </div>

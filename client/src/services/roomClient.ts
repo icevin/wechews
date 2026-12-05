@@ -121,9 +121,14 @@ export const startRound = async (): Promise<SessionState | null> => {
   if (isFirebaseEnabled()) {
     return runWithToast(fbStartRound)
   }
-  const current = useAppStore.getState().session
-  const restaurants = current ? await fetchRestaurantsForFilters(current.filters) : undefined
-  return runHttpRoomAction('/start', { restaurants })
+  return runWithToast(async () => {
+    const current = useAppStore.getState().session
+    if (!current) throw new Error('You are not currently in a room.')
+    const restaurants = await fetchRestaurantsForFilters(current.filters)
+    const { session } = await roomPost<{ session: SessionState }>('/start', { restaurants })
+    useAppStore.getState().setSession(session)
+    return session
+  })
 }
 
 export const likeRestaurant = (resId: string) =>

@@ -57,16 +57,18 @@ export interface Restaurant {
   id: string
   name: string
   distance: string
-  reviewCount: number
-  rating: number
-  price: '$' | '$$' | '$$$' | '$$$$'
-  priceLevel: 1 | 2 | 3 | 4
+  reviewCount?: number
+  rating?: number
+  price?: '$' | '$$' | '$$$' | '$$$$'
+  priceLevel?: 1 | 2 | 3 | 4
   phone: string
   city: string
   address: string
   latitude: number
   longitude: number
   url: string
+  website?: string
+  openingHours?: string
   transactions: Array<'pickup' | 'delivery' | 'restaurant_reservation'>
   categories: string[]
   cuisineGroup: CuisineCategory

@@ -219,10 +219,14 @@ export class RoomManager {
       throw new Error('Round has already started.')
     }
 
+    const allowServerMocks =
+      process.env.USE_MOCK_RESTAURANTS === 'true' || Boolean(process.env.VITEST)
     const restaurants =
       customRestaurants && customRestaurants.length > 0
         ? customRestaurants
-        : queryMockRestaurants(session.filters)
+        : allowServerMocks
+          ? queryMockRestaurants(session.filters)
+          : []
     if (restaurants.length === 0) {
       throw new Error('No restaurants matched your filters. Try broadening your selection.')
     }

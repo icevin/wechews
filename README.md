@@ -44,6 +44,13 @@ npm test
    - Add the 6 `VITE_FIREBASE_*` environment variables and click **Deploy**.
    - Add your Vercel domain (e.g., `wechews.vercel.app`) to **Firebase Auth → Settings → Authorized domains**.
 
+### Free Testing / Staging Deployment on Vercel
+- Push to the `staging` branch to automatically trigger a separate **Vercel Preview Deployment** (`wechews-git-staging-<handle>.vercel.app`) at $0/month.
+- In **Vercel → Project Settings → Environment Variables**:
+  - **Production (`master`)**: Keep `VITE_USE_MOCK_RESTAURANTS` unset (or `false`) — strictly uses real OpenStreetMap restaurants and hides bots.
+  - **Preview (`staging` / PR branches)**: Optionally set `VITE_USE_MOCK_RESTAURANTS=true` (scoped to **Preview** only) to enable mock restaurants, bots, and a top `TEST ENVIRONMENT` banner.
+- Remember to add the `staging` preview domain under **Firebase Auth → Settings → Authorized domains**.
+
 ## Documentation
 - [Original App Functionality (2021–2022 Reference)](./docs/original-functionality.md)
 - [New PWA Functionality & User Flows](./docs/new-functionality.md)

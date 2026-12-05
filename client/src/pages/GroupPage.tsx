@@ -19,6 +19,8 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { ChooseLocationModal } from '../components/ChooseLocationModal'
 import { ShareRoomModal } from '../components/ShareRoomModal'
+import { isFirebaseEnabled } from '../services/firebase'
+import { isMockRestaurantsEnabled } from '../services/restaurantSearch'
 import {
   addBotFriend,
   kickMember,
@@ -211,7 +213,7 @@ export function GroupPage() {
               <h2 className="text-sm font-bold text-neutral-900">
                 Members ({members.length})
               </h2>
-              {isHost && (
+              {isHost && (isMockRestaurantsEnabled() || !isFirebaseEnabled()) && (
                 <button
                   type="button"
                   onClick={() => void addBotFriend()}
@@ -338,29 +340,31 @@ export function GroupPage() {
                 <h2 className="text-base font-bold text-neutral-900">Room Settings</h2>
               </div>
 
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <div className="mb-1.5 text-xs font-semibold text-neutral-600">Price Range</div>
-                  <div className="grid grid-cols-4 gap-2">
-                    {PRICE_OPTIONS.map(({ level, label }) => {
-                      const active = session.filters.price.includes(level)
-                      return (
-                        <button
-                          key={level}
-                          type="button"
-                          onClick={() => togglePrice(level)}
-                          className={`rounded-xl border py-2 text-xs font-bold transition ${
-                            active
-                              ? 'border-[#F15763] bg-[#F15763] text-white'
-                              : 'border-neutral-200 bg-neutral-50 text-neutral-700 hover:bg-neutral-100'
-                          }`}
-                        >
-                          {label}
-                        </button>
-                      )
-                    })}
+              <div className={`grid gap-4 ${isMockRestaurantsEnabled() ? 'sm:grid-cols-2' : ''}`}>
+                {isMockRestaurantsEnabled() && (
+                  <div>
+                    <div className="mb-1.5 text-xs font-semibold text-neutral-600">Price Range</div>
+                    <div className="grid grid-cols-4 gap-2">
+                      {PRICE_OPTIONS.map(({ level, label }) => {
+                        const active = session.filters.price.includes(level)
+                        return (
+                          <button
+                            key={level}
+                            type="button"
+                            onClick={() => togglePrice(level)}
+                            className={`rounded-xl border py-2 text-xs font-bold transition ${
+                              active
+                                ? 'border-[#F15763] bg-[#F15763] text-white'
+                                : 'border-neutral-200 bg-neutral-50 text-neutral-700 hover:bg-neutral-100'
+                            }`}
+                          >
+                            {label}
+                          </button>
+                        )
+                      })}
+                    </div>
                   </div>
-                </div>
+                )}
 
                 <div className="flex items-center justify-between gap-2 rounded-2xl bg-neutral-50 px-4 py-3">
                   <div className="min-w-0">
